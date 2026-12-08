@@ -43,9 +43,12 @@ export interface IntrospectedBlock extends IntrospectedPorts {
 /** Raw event metadata as returned by pathview_introspect_events. */
 export interface IntrospectedEvent {
 	className: string;
+	/** Python module that defines the class, `cls.__module__` */
+	module: string;
 	description: string;
 	docstringHtml: string;
 	params: IntrospectedParam[];
+	icon?: string | null;
 }
 
 /**

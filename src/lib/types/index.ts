@@ -25,7 +25,6 @@ export type {
 
 // Event types
 export type {
-	EventCategory,
 	EventParamType,
 	EventParamDefinition,
 	EventTypeDefinition,

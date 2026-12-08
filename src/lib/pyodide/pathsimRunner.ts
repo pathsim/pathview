@@ -9,7 +9,7 @@ import type { EventInstance } from '$lib/events/types';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { eventRegistry } from '$lib/events/registry';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
-import { buildLibrary } from '$lib/nodes/library';
+import { buildLibrary } from '$lib/library/tree';
 import { isSubsystem, isInterface } from '$lib/nodes/shapes';
 import { ENGINE_MODULE } from '$lib/constants/engine';
 import { generateEngineSetup } from './engineCodegen';
@@ -342,9 +342,9 @@ function groupNodesByLibrary(
 ): [string, { node: NodeInstance; typeDef: NodeTypeDefinition }[]][] {
 	const places = new Map<string, string>();
 	for (const pkg of buildLibrary(nodeRegistry.getAll())) {
-		for (const def of pkg.blocks) places.set(def.type, pkg.name);
+		for (const def of pkg.items) places.set(def.type, pkg.name);
 		for (const group of pkg.groups) {
-			for (const def of group.blocks) places.set(def.type, `${pkg.name}.${group.name}`);
+			for (const def of group.items) places.set(def.type, `${pkg.name}.${group.name}`);
 		}
 	}
 	const order = Array.from(new Set(places.values()));

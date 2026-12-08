@@ -18,8 +18,6 @@ export { defineNode } from './defineNode';
 // Re-export generated block data for external use
 export { extractedBlocks } from './generated/blocks';
 
-// Re-export the library tree
-export { buildLibrary, type LibraryPackage, type LibraryGroup } from './library';
 
 // Register subsystem nodes after main registry is initialized
 import { registerSubsystemNodes } from './subsystem';

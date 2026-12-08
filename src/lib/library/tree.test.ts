@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildLibrary, libraryModule } from './library';
-import { defineNode } from './defineNode';
+import { buildLibrary, libraryModule } from './tree';
 
 describe('libraryModule', () => {
 	it('is the first component of the module below the import path', () => {
@@ -16,10 +15,9 @@ describe('libraryModule', () => {
 });
 
 describe('buildLibrary', () => {
-	const block = (name: string, pkg: string, module: string) =>
-		defineNode({ name, package: pkg, module, blockClass: name });
+	const block = (name: string, pkg: string, module: string) => ({ name, package: pkg, module, description: '' });
 
-	it('groups by package and module, a group with one block is that block', () => {
+	it('groups by package and module, the item of a single-item module without a group', () => {
 		const library = buildLibrary([
 			block('Sin', 'pathsim', 'math'),
 			block('Integrator', 'pathsim', 'integrator'),
@@ -29,9 +27,9 @@ describe('buildLibrary', () => {
 		]);
 		expect(library.map((pkg) => pkg.name)).toEqual(['pathsim', 'pathsim-chem']);
 		const [pathsim, chem] = library;
-		expect(pathsim.blocks.map((b) => b.name)).toEqual(['Integrator', 'Subsystem']);
-		expect(pathsim.groups.map((g) => [g.name, g.blocks.map((b) => b.name)])).toEqual([['math', ['Abs', 'Sin']]]);
-		expect(chem.blocks.map((b) => b.name)).toEqual(['CSTR']);
+		expect(pathsim.items.map((b) => b.name)).toEqual(['Integrator', 'Subsystem']);
+		expect(pathsim.groups.map((g) => [g.name, g.items.map((b) => b.name)])).toEqual([['math', ['Abs', 'Sin']]]);
+		expect(chem.items.map((b) => b.name)).toEqual(['CSTR']);
 		expect(chem.groups).toEqual([]);
 	});
 });

@@ -257,9 +257,9 @@ def is_event(cls):
 # --- Canonical extraction ------------------------------------------------
 
 
-def block_icon(cls):
-    """SVG icon of a block class from `cls.icon()`, None for pathsim versions
-    and classes without icons."""
+def class_icon(cls):
+    """SVG icon of a block or event class from `cls.icon()`, None for pathsim
+    versions and classes without icons."""
     icon_fn = getattr(cls, "icon", None)
     if not callable(icon_fn):
         return None
@@ -318,7 +318,7 @@ def extract_block(cls):
             **ports,
             "portParameters": port_parameters,
             "params": params,
-            "icon": block_icon(cls),
+            "icon": class_icon(cls),
         }
 
     # Fallback: signature introspection + class attribute port labels
@@ -330,7 +330,7 @@ def extract_block(cls):
         **process_ports(getattr(cls, "input_port_labels", None), getattr(cls, "output_port_labels", None)),
         "portParameters": [],
         "params": extract_params_from_signature(cls, raw_doc),
-        "icon": block_icon(cls),
+        "icon": class_icon(cls),
     }
 
 
@@ -352,7 +352,9 @@ def extract_event(cls):
     raw_doc = cls.__doc__ or ""
     return {
         "className": cls.__name__,
+        "module": cls.__module__,
         "description": first_line(raw_doc),
         "docstringHtml": rst_to_html(raw_doc),
         "params": extract_params_from_signature(cls, raw_doc, infer=infer_event_type),
+        "icon": class_icon(cls),
     }

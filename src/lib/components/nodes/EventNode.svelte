@@ -2,6 +2,8 @@
 	import type { EventInstance } from '$lib/events/types';
 	import { eventRegistry } from '$lib/events/registry';
 	import { openEventDialog } from '$lib/stores/eventDialog';
+	import { iconModeStore } from '$lib/stores/iconMode';
+	import BlockIcon from '$lib/components/icons/BlockIcon.svelte';
 
 	interface Props {
 		id: string;
@@ -13,6 +15,9 @@
 
 	// Get type definition
 	const typeDef = $derived(eventRegistry.get(data.type));
+
+	// Icon mode as for the blocks, if the event class has an icon
+	const showIcon = $derived($iconModeStore && !!typeDef?.icon);
 
 	// Event color - use custom color or default PathSim blue
 	const eventColor = $derived(data.color || 'var(--accent)');
@@ -33,9 +38,11 @@
 >
 	<!-- Diamond shape container -->
 	<div class="diamond" ondblclick={handleDoubleClick}>
-		<div class="diamond-inner">
+		<div class="diamond-inner" class:has-icon={showIcon}>
 			<span class="event-name">{data.name}</span>
-			{#if typeDef}
+			{#if showIcon}
+				<div class="event-icon"><BlockIcon icon={typeDef?.icon ?? ''} title={typeDef?.name} /></div>
+			{:else if typeDef}
 				<span class="event-type">{typeDef.name}</span>
 			{/if}
 		</div>
@@ -79,6 +86,19 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		letter-spacing: -0.2px;
+	}
+
+	.diamond-inner.has-icon .event-name {
+		font-size: 9px;
+		font-weight: 500;
+	}
+
+	/* Block icons have a 3:2 viewBox */
+	.event-icon {
+		width: 45px;
+		height: 30px;
+		margin: 2px auto 0;
+		color: var(--event-color);
 	}
 
 	.event-type {

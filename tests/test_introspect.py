@@ -8,7 +8,7 @@ from pathsim.blocks._block import Block
 from pathsim.utils.carrier import Carrier, Vector
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
-from pathview_introspect import extract_block, instance_ports  # noqa: E402
+from pathview_introspect import extract_block, extract_event, instance_ports  # noqa: E402
 
 
 class Heater(Block):
@@ -46,6 +46,18 @@ def test_plain_ports():
 def test_module():
     """The library groups blocks by the module that defines them."""
     assert extract_block(Heater)["module"] == __name__
+
+
+def test_event_module_and_icon():
+    """Events are grouped like blocks and carry their icon, None without one."""
+    from pathsim.events import ZeroCrossing
+
+    class Threshold(ZeroCrossing):
+        pass
+
+    event = extract_event(Threshold)
+    assert event["module"] == __name__
+    assert event["icon"] is None
 
 
 # ports that depend on parameters ======================================================

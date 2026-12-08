@@ -7,7 +7,7 @@
  */
 
 import { defineNode, portsFromLabels } from '$lib/nodes/defineNode';
-import { libraryModule } from '$lib/nodes/library';
+import { libraryModule } from '$lib/library/tree';
 import { nodeRegistry } from '$lib/nodes/registry';
 import type { NodeShape, ParamType } from '$lib/nodes/types';
 import { eventRegistry } from '$lib/events/registry';
@@ -106,7 +106,12 @@ function buildBlockDefinition(block: IntrospectedBlock, selection: BlockSelectio
 	return definition;
 }
 
-function buildEventDefinition(event: IntrospectedEvent, selection: EventSelection, importPath: string): EventTypeDefinition {
+function buildEventDefinition(
+	event: IntrospectedEvent,
+	selection: EventSelection,
+	config: ToolboxConfig,
+	importPath: string
+): EventTypeDefinition {
 	const params: EventParamDefinition[] = event.params.map((p) => ({
 		name: p.name,
 		type: asEventParamType(p.type),
@@ -116,12 +121,17 @@ function buildEventDefinition(event: IntrospectedEvent, selection: EventSelectio
 	const def: EventTypeDefinition = {
 		type: `${importPath}.${event.className}`,
 		name: selection.override?.name ?? event.className,
+		package: config.displayName,
+		module: libraryModule(event.module, importPath),
 		description: event.description,
 		params,
 		eventClass: event.className
 	};
 	if (event.docstringHtml) {
 		def.docstringHtml = event.docstringHtml;
+	}
+	if (event.icon) {
+		def.icon = event.icon;
 	}
 	return def;
 }
@@ -211,7 +221,7 @@ export function registerToolbox(
 		const event = eventsByClass.get(sel.className);
 		if (!event) continue;
 		const importPath = config.eventsImportPath ?? config.importPath;
-		const def = buildEventDefinition(event, sel, importPath);
+		const def = buildEventDefinition(event, sel, config, importPath);
 		eventRegistry.register(def, config.id);
 	}
 }
