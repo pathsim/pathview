@@ -165,12 +165,27 @@
 	}
 
 	.library-tile :global(.cbp-node) {
-		transition: border-color var(--transition-fast);
+		transition:
+			border-color var(--transition-fast),
+			box-shadow var(--transition-fast);
 	}
 
+	/* Hovered and selected tiles look like a selected block on the canvas (BaseNode) */
 	.library-tile:hover :global(.cbp-node),
 	.library-tile.selected :global(.cbp-node) {
 		border-color: var(--accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+	}
+
+	.library-tile:hover :global(.cbp-handle::before),
+	.library-tile.selected :global(.cbp-handle::before) {
+		background: var(--accent);
+		filter: drop-shadow(0 0 2px var(--accent));
+	}
+
+	.library-tile:hover :global(.cbp-handle::after),
+	.library-tile.selected :global(.cbp-handle::after) {
+		display: none;
 	}
 
 	.library-tile:hover {
