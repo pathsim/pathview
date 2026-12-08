@@ -10,9 +10,11 @@
 		node: NodeTypeDefinition;
 		/** Draw the block as in icon mode, if the block has an icon */
 		showIcon?: boolean;
+		/** Width of a block with a short name, a longer name is cut off */
+		compact?: boolean;
 	}
 
-	let { node, showIcon = false }: Props = $props();
+	let { node, showIcon = false, compact = false }: Props = $props();
 
 	const withIcon = $derived(showIcon && !!node.icon);
 
@@ -26,7 +28,7 @@
 	const dimensions = $derived(
 		isBus
 			? busBlockDimensions(inputCount, outputCount, 0)
-			: calculateNodeDimensions(node.name, inputCount, outputCount, 0, 0, undefined, null, withIcon)
+			: calculateNodeDimensions(compact ? '' : node.name, inputCount, outputCount, 0, 0, undefined, null, withIcon)
 	);
 </script>
 
@@ -129,6 +131,7 @@
 	}
 
 	.cbp-name {
+		max-width: 100%;
 		font-size: 10px;
 		color: var(--text-muted);
 		white-space: nowrap;

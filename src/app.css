@@ -96,10 +96,6 @@
 	--icon-lg: 16px;
 	--icon-xl: 18px;
 
-	/* ===== BLOCK LIBRARY TILES ===== */
-	--tile-size: 64px; /* smallest width and the height of a tile, four columns in the default panel */
-	--tile-icon-height: 24px; /* block icons have a 3:2 viewBox, two lines of the name fit below */
-
 	/* ===== PANEL SIZING ===== */
 	--panel-width: 320px;
 	--toolbar-height: 48px;

@@ -2,12 +2,12 @@
 	import { onDestroy } from 'svelte';
 	import { nodeRegistry, buildLibrary, registryVersion, type LibraryPackage, type NodeTypeDefinition } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
+	import { DEFAULT_NODE_WIDTH } from '$lib/constants/dimensions';
 	import { PYODIDE_HIDDEN_PACKAGES } from '$lib/constants/python';
 	import { getBackendType } from '$lib/pyodide/backend';
 	import { createHoverDetail } from '$lib/actions/hoverDetail.svelte';
 	import { libraryGroupsStore } from '$lib/stores/libraryGroups';
-	import NodePreview from '$lib/components/nodes/NodePreview.svelte';
-	import BlockIcon from '$lib/components/icons/BlockIcon.svelte';
+	import BlockPreview from '$lib/components/nodes/BlockPreview.svelte';
 	import Icon from '$lib/components/icons/Icon.svelte';
 	interface Props {
 		onAddNode?: (type: string) => void;
@@ -106,11 +106,6 @@
 			...pkg.groups.flatMap((group) => (isOpen(pkg.name, group.name) ? group.blocks : []))
 		])
 	);
-
-	/** Name with break opportunities between its words, `ChirpPhaseNoiseSource` breaks before `Phase`, `Noise` and `Source` */
-	function nameParts(name: string): string[] {
-		return name.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);
-	}
 
 	// Handle mouse enter to prepare drag preview and schedule detail open.
 	function handleMouseEnter(node: NodeTypeDefinition) {
@@ -265,14 +260,13 @@
 		{/if}
 	</div>
 
-	<div class="node-grid-container" bind:this={tileContainer}>
+	<div class="node-grid-container" bind:this={tileContainer} style:--block-width="{DEFAULT_NODE_WIDTH}px">
 		{#snippet tiles(nodes: NodeTypeDefinition[])}
 			<div class="tile-grid">
 				{#each nodes as node (node.type)}
 					<button
 						class="library-tile"
 						class:selected={isSelected(node)}
-						class:no-icon={!node.icon}
 						data-tile
 						draggable="true"
 						onmouseenter={() => handleMouseEnter(node)}
@@ -281,10 +275,7 @@
 						ondragend={handleDragEnd}
 						onclick={() => handleNodeClick(node)}
 					>
-						{#if node.icon}
-							<span class="tile-icon"><BlockIcon icon={node.icon} /></span>
-						{/if}
-						<span class="tile-name">{#each nameParts(node.name) as part}{part}<wbr />{/each}</span>
+						<BlockPreview {node} showIcon compact />
 					</button>
 				{/each}
 			</div>
@@ -292,7 +283,7 @@
 
 		{#each shownLibrary as pkg (pkg.name)}
 			<section class="package">
-				<h3 class="package-header">{pkg.name}</h3>
+				<h3 class="package-header section-label">{pkg.name}</h3>
 				{#if pkg.blocks.length > 0}
 					{@render tiles(pkg.blocks)}
 				{/if}
@@ -329,7 +320,7 @@
 	<div class="drag-preview-container" aria-hidden="true">
 		{#if dragPreviewNode}
 			<div bind:this={dragPreviewElement} class="drag-preview-wrapper">
-				<NodePreview node={dragPreviewNode} />
+				<BlockPreview node={dragPreviewNode} showIcon />
 			</div>
 		{/if}
 	</div>
@@ -401,6 +392,7 @@
 		background: var(--surface);
 	}
 
+	/* Typography from .section-label (app.css component library) */
 	.package-header {
 		position: sticky;
 		top: 0;
@@ -408,9 +400,6 @@
 		margin: 0;
 		padding: var(--space-md) 0 var(--space-sm);
 		background: var(--surface);
-		font-size: var(--font-md);
-		font-weight: 600;
-		color: var(--text);
 	}
 
 	.group-row {
@@ -424,14 +413,13 @@
 		border: none;
 		border-radius: var(--radius-sm);
 		color: var(--text-muted);
-		font-size: var(--font-base);
+		font-size: var(--font-sm);
 		text-align: left;
 		cursor: pointer;
 	}
 
 	.group-row:hover:not(:disabled) {
 		background: var(--surface-hover);
-		color: var(--text);
 	}
 
 	.group-row:disabled {
@@ -455,75 +443,39 @@
 
 	.group-count {
 		font-size: var(--font-sm);
-		color: var(--text-disabled);
 	}
 
+	/* The blocks as they appear on the canvas, all of the width of a block with a
+	   short name, in columns with room for the ports that reach out of the boxes */
 	.tile-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(var(--tile-size), 1fr));
-		gap: var(--space-sm);
-		padding: var(--space-xs) 0;
+		grid-template-columns: repeat(auto-fill, minmax(calc(var(--block-width) + var(--space-md)), 1fr));
+		align-items: center;
+		justify-items: center;
+		row-gap: var(--space-md);
+		padding: var(--space-sm) 0 var(--space-md);
 	}
 
 	.library-tile {
 		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-xs);
-		height: var(--tile-size);
-		min-width: 0;
-		padding: var(--space-xs);
-		background: var(--surface-raised);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
-		color: var(--text-muted);
+		padding: 0;
+		background: none;
+		border: none;
 		cursor: grab;
-		transition:
-			transform var(--transition-fast),
-			border-color var(--transition-fast),
-			color var(--transition-fast);
+		transition: transform var(--transition-fast);
 	}
 
-	.tile-icon {
-		display: block;
-		flex-shrink: 0;
-		height: var(--tile-icon-height);
-		aspect-ratio: 3 / 2;
-		color: var(--accent);
+	.library-tile :global(.cbp-node) {
+		transition: border-color var(--transition-fast);
 	}
 
-	.tile-name {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		overflow: hidden;
-		max-width: 100%;
-		font-size: var(--font-sm);
-		line-height: 1.2;
-		text-align: center;
-		overflow-wrap: anywhere;
-	}
-
-	.library-tile.no-icon .tile-name {
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
-		color: var(--text);
-	}
-
-	.library-tile:hover,
-	.library-tile.selected {
+	.library-tile:hover :global(.cbp-node),
+	.library-tile.selected :global(.cbp-node) {
 		border-color: var(--accent);
-		color: var(--text);
 	}
 
 	.library-tile:hover {
 		transform: translateY(-2px);
-	}
-
-	.library-tile.selected {
-		box-shadow: 0 0 0 1px var(--accent);
 	}
 
 	.library-tile:active {
