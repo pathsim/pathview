@@ -143,9 +143,11 @@
 		transform: translateY(-2px);
 	}
 
+	/* Hovered and selected tiles look like a selected event on the canvas (EventNode) */
 	.event-tile:hover :global(.event-preview),
 	.event-tile.selected :global(.event-preview) {
 		border-color: var(--accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
 	}
 
 	.event-tile:active {
