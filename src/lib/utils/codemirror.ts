@@ -142,9 +142,10 @@ export function createEditorExtensions(
 		syntaxHighlighting(createHighlightStyle(modules, isDark))
 	);
 
-	// Read-only mode
+	// Read-only mode: no edits, and not editable as a DOM element, so the
+	// code takes no focus and shows no cursor, its text stays selectable
 	if (options.readOnly) {
-		extensions.push(EditorState.readOnly.of(true));
+		extensions.push(EditorState.readOnly.of(true), EditorView.editable.of(false));
 	}
 
 	// Document change listener
