@@ -120,6 +120,16 @@
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 		<polyline points="18 15 12 9 6 15"/>
 	</svg>
+{:else if name === 'chevrons-up-down'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="m7 15 5 5 5-5"/>
+		<path d="m7 9 5-5 5 5"/>
+	</svg>
+{:else if name === 'chevrons-down-up'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="m7 20 5-5 5 5"/>
+		<path d="m7 4 5 5 5-5"/>
+	</svg>
 {:else if name === 'chevron-right'}
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 		<polyline points="9 18 15 12 9 6"/>

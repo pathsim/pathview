@@ -6,7 +6,7 @@
 
 import { defineNode } from './defineNode';
 import { nodeRegistry } from './registry';
-import { BUS_PACKAGE, NODE_TYPES } from '$lib/constants/nodeTypes';
+import { BUS_MODULE, NODE_TYPES, PATHSIM_PACKAGE } from '$lib/constants/nodeTypes';
 
 /** Note shared by both bus blocks, in the HTML structure docutils produces for pathsim docstrings */
 const BUS_NOTE = `<div class="section" id="note">
@@ -21,7 +21,8 @@ or a subsystem port.</p>
 /** Bus Creator - bundles its input signals into one bus */
 export const BusCreatorDefinition = defineNode({
 	name: 'Bus Creator',
-	package: BUS_PACKAGE,
+	package: PATHSIM_PACKAGE,
+	module: BUS_MODULE,
 	blockClass: NODE_TYPES.BUS_CREATOR,
 	description:
 		'Bundles its input signals into one bus. A signal is named after the label of its wire, or else the port it comes from.',
@@ -38,7 +39,8 @@ export const BusCreatorDefinition = defineNode({
 /** Bus Selector - picks signals out of a bus; its outputs follow the picked signals */
 export const BusSelectorDefinition = defineNode({
 	name: 'Bus Selector',
-	package: BUS_PACKAGE,
+	package: PATHSIM_PACKAGE,
+	module: BUS_MODULE,
 	blockClass: NODE_TYPES.BUS_SELECTOR,
 	description: 'Picks signals out of a bus by name, one output per picked signal.',
 	inputs: ['bus'],

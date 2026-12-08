@@ -73,7 +73,7 @@ export type NodeShape = 'pill' | 'rect' | 'circle' | 'diamond';
 export interface NodeTypeDefinition {
 	type: string; // Block class name: 'Constant', 'Integrator', etc.
 	name: string; // Display name: 'Constant'
-	/** Top level of the block library: the Python package ('pathsim' or a toolbox name), 'Buses' for the editor-only bus blocks */
+	/** Top level of the block library: the Python package ('pathsim' or a toolbox name) */
 	package: string;
 	/** Module or subpackage of the package that defines the block ('sources', 'process'), '' for a block at the package root */
 	module: string;

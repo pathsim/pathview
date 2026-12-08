@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { nodeRegistry, buildLibrary, registryVersion, type LibraryPackage, type NodeTypeDefinition } from '$lib/nodes';
-	import { NODE_TYPES } from '$lib/constants/nodeTypes';
+	import { NODE_TYPES, PATHSIM_PACKAGE } from '$lib/constants/nodeTypes';
 	import { DEFAULT_NODE_WIDTH } from '$lib/constants/dimensions';
 	import { PYODIDE_HIDDEN_PACKAGES } from '$lib/constants/python';
 	import { getBackendType } from '$lib/pyodide/backend';
 	import { createHoverDetail } from '$lib/actions/hoverDetail.svelte';
-	import { libraryGroupsStore } from '$lib/stores/libraryGroups';
+	import { libraryTreeStore, groupKey, type LibraryTreeState } from '$lib/stores/libraryTree';
 	import BlockPreview from '$lib/components/nodes/BlockPreview.svelte';
 	import Icon from '$lib/components/icons/Icon.svelte';
+	import { tooltip } from '$lib/components/Tooltip.svelte';
+	import { toolboxes } from '$lib/toolbox';
+	import { getCachedPathsimVersion } from '$lib/toolbox/pathsimVersion';
 	interface Props {
 		onAddNode?: (type: string) => void;
 		focusSearch?: boolean;
@@ -48,17 +51,15 @@
 		onVisibleChange: (visible) => ondetailvisible?.(visible)
 	});
 
-	// Open groups, collapsed by default
-	let openGroups = $state<Set<string>>(new Set());
-	const unsubscribeGroups = libraryGroupsStore.subscribe((open) => (openGroups = open));
+	// Packages open and groups collapsed by default
+	let tree = $state<LibraryTreeState>({ closedPackages: new Set(), openGroups: new Set() });
+	const unsubscribeTree = libraryTreeStore.subscribe((state) => (tree = state));
 
 	onDestroy(() => {
 		hover.cleanup();
 		unsubscribeRegistry();
-		unsubscribeGroups();
+		unsubscribeTree();
 	});
-
-	const groupKey = (pkg: string, group: string) => `${pkg}/${group}`;
 
 	// Library tree of the offered blocks. Reads registryTick so it re-runs
 	// whenever the registry changes (toolbox install/uninstall).
@@ -97,14 +98,36 @@
 			.filter((pkg) => pkg.blocks.length > 0 || pkg.groups.length > 0);
 	});
 
-	const isOpen = (pkg: string, group: string) => searching || openGroups.has(groupKey(pkg, group));
+	const isPackageOpen = (pkg: string) => searching || !tree.closedPackages.has(pkg);
+	const isOpen = (pkg: string, group: string) => searching || tree.openGroups.has(groupKey(pkg, group));
+
+	// Every package and group of the library, for opening or collapsing all
+	const allGroups = $derived(library.flatMap((pkg) => pkg.groups.map((group) => groupKey(pkg.name, group.name))));
+	const allOpen = $derived(
+		tree.closedPackages.size === 0 && allGroups.every((key) => tree.openGroups.has(key))
+	);
+	const setAll = () =>
+		libraryTreeStore.setAll(!allOpen, library.map((pkg) => pkg.name), allGroups);
+
+	/** Package with its installed version and its number of blocks in the library, for the tooltip of its header */
+	function packageInfo(name: string): string {
+		const pkg = library.find((p) => p.name === name);
+		if (!pkg) return name;
+		const version =
+			pkg.name === PATHSIM_PACKAGE
+				? getCachedPathsimVersion()
+				: $toolboxes.find((toolbox) => toolbox.displayName === pkg.name)?.installedVersion;
+		const count = pkg.blocks.length + pkg.groups.reduce((n, group) => n + group.blocks.length, 0);
+		return `${name}${version ? ' ' + version : ''}, ${count} blocks`;
+	}
 
 	// Tiles on screen in document order, for keyboard navigation
 	const visibleTiles = $derived(
-		shownLibrary.flatMap((pkg) => [
-			...pkg.blocks,
-			...pkg.groups.flatMap((group) => (isOpen(pkg.name, group.name) ? group.blocks : []))
-		])
+		shownLibrary.flatMap((pkg) =>
+			isPackageOpen(pkg.name)
+				? [...pkg.blocks, ...pkg.groups.flatMap((group) => (isOpen(pkg.name, group.name) ? group.blocks : []))]
+				: []
+		)
 	);
 
 	// Handle mouse enter to prepare drag preview and schedule detail open.
@@ -257,6 +280,10 @@
 		/>
 		{#if searchQuery}
 			<button class="clear-btn" onclick={() => (searchQuery = '')}><Icon name="x" size={12} /></button>
+		{:else}
+			<button class="clear-btn" onclick={setAll} use:tooltip={allOpen ? 'Collapse all' : 'Expand all'}>
+				<Icon name={allOpen ? 'chevrons-down-up' : 'chevrons-up-down'} size={14} />
+			</button>
 		{/if}
 	</div>
 
@@ -282,18 +309,32 @@
 		{/snippet}
 
 		{#each shownLibrary as pkg (pkg.name)}
+			{@const packageOpen = isPackageOpen(pkg.name)}
 			<section class="package">
-				<h3 class="package-header section-label">{pkg.name}</h3>
-				{#if pkg.blocks.length > 0}
+				<button
+					class="package-header section-label"
+					disabled={searching}
+					aria-expanded={packageOpen}
+					use:tooltip={packageInfo(pkg.name)}
+					onclick={() => libraryTreeStore.togglePackage(pkg.name)}
+				>
+					{#if !searching}
+						<span class="chevron" class:expanded={packageOpen}>
+							<Icon name="chevron-right" size={12} />
+						</span>
+					{/if}
+					{pkg.name}
+				</button>
+				{#if packageOpen && pkg.blocks.length > 0}
 					{@render tiles(pkg.blocks)}
 				{/if}
-				{#each pkg.groups as group (group.name)}
+				{#each packageOpen ? pkg.groups : [] as group (group.name)}
 					{@const open = isOpen(pkg.name, group.name)}
 					<button
 						class="group-row"
 						disabled={searching}
 						aria-expanded={open}
-						onclick={() => libraryGroupsStore.toggle(groupKey(pkg.name, group.name))}
+						onclick={() => libraryTreeStore.toggleGroup(groupKey(pkg.name, group.name))}
 					>
 						{#if !searching}
 							<span class="chevron" class:expanded={open}>
@@ -397,9 +438,22 @@
 		position: sticky;
 		top: 0;
 		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: flex-start;
+		gap: var(--space-xs);
+		width: 100%;
 		margin: 0;
-		padding: var(--space-md) 0 var(--space-sm);
+		padding: var(--space-md) var(--space-xs) var(--space-sm);
 		background: var(--surface);
+		border: none;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.package-header:disabled {
+		cursor: default;
+		opacity: 1;
 	}
 
 	.group-row {
@@ -427,12 +481,14 @@
 		opacity: 1;
 	}
 
+	.package-header .chevron,
 	.group-row .chevron {
 		display: flex;
 		transition: transform var(--transition-fast);
 		flex-shrink: 0;
 	}
 
+	.package-header .chevron.expanded,
 	.group-row .chevron.expanded {
 		transform: rotate(90deg);
 	}
