@@ -8,7 +8,7 @@ from pathsim.blocks._block import Block
 from pathsim.utils.carrier import Carrier, Vector
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
-from pathview_introspect import extract_block, extract_event, instance_ports  # noqa: E402
+from pathview_introspect import extract_block, extract_event, has_events, instance_ports  # noqa: E402
 
 
 class Heater(Block):
@@ -110,3 +110,14 @@ def test_ports_of_instances_unknown():
 
     assert instance_ports(Old()) is None
     assert extract_block(Heater)["portParameters"] == []
+
+
+def test_has_events():
+    """Blocks with internal events, such as discrete blocks, are drawn in their own shape."""
+    from pathsim.blocks import Amplifier, SampleHold, StepSource
+
+    assert has_events(SampleHold)
+    assert has_events(StepSource)
+    assert not has_events(Amplifier)
+    assert extract_block(SampleHold)["hasEvents"]
+

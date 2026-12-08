@@ -171,6 +171,7 @@ function createNodeFromExtracted(name: string, importPath: string, extracted: Ex
 		outputPolicy: outputs.policy,
 		portParameters: extracted.portParameters,
 		syncPorts: syncPortBlocks.has(name),
+		hasEvents: extracted.hasEvents,
 		params
 	});
 

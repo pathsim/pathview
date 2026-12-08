@@ -270,6 +270,16 @@ def class_icon(cls):
     return icon if isinstance(icon, str) else None
 
 
+def has_events(cls):
+    """Whether an instance with the default parameters has internal events,
+    such as the sampling of a discrete block. False for a block that has no
+    such instance."""
+    try:
+        return bool(getattr(cls(), "events", None))
+    except Exception:
+        return False
+
+
 def extract_block(cls):
     """Extract canonical block metadata from a class.
 
@@ -319,6 +329,7 @@ def extract_block(cls):
             "portParameters": port_parameters,
             "params": params,
             "icon": class_icon(cls),
+            "hasEvents": has_events(cls),
         }
 
     # Fallback: signature introspection + class attribute port labels
@@ -331,6 +342,7 @@ def extract_block(cls):
         "portParameters": [],
         "params": extract_params_from_signature(cls, raw_doc),
         "icon": class_icon(cls),
+        "hasEvents": has_events(cls),
     }
 
 

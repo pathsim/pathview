@@ -245,9 +245,9 @@ class BlockExtractor:
             "inputs": block["inputs"],
             "outputs": block["outputs"],
             "icon": block["icon"],
-            #only for blocks with carrier ports or parameter dependent ports,
-            #the file stays as it was otherwise
-            **{key: block[key] for key in ("inputBuses", "outputBuses", "portParameters") if block[key]},
+            #only for blocks with carrier ports, parameter dependent ports or
+            #internal events, the file stays as it was otherwise
+            **{key: block[key] for key in ("inputBuses", "outputBuses", "portParameters", "hasEvents") if block[key]},
         }
 
     def _import_module(self, import_path: str) -> Any:
@@ -630,6 +630,7 @@ class TypeScriptGenerator:
             "  inputBuses?: Record<string, BusStructure>;  // signals of the ports that are carriers, by name",
             "  outputBuses?: Record<string, BusStructure>;",
             "  portParameters?: string[]; // parameters the ports depend on, the ports above are those of the defaults",
+            "  hasEvents?: boolean;      // an instance with the default parameters has internal events",
             "}",
             "",
             "export const extractedBlocks: Record<string, ExtractedBlock> = ",

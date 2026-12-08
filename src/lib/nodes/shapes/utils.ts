@@ -9,12 +9,15 @@ import { getShape } from './registry';
 
 /**
  * Shape of a node type: its explicit shape, else a pill for sources and sinks,
- * the blocks without inputs or without outputs, and a rectangle otherwise
+ * the blocks without inputs or without outputs, the mixed shape for the other
+ * blocks with internal events, such as discrete blocks, and a rectangle
+ * otherwise
  */
 function shapeOf(typeDef: NodeTypeDefinition): string {
 	if (typeDef.shape) return typeDef.shape;
 	const { inputs, outputs } = typeDef.ports;
-	return inputs.length === 0 || outputs.length === 0 ? 'pill' : 'rect';
+	if (inputs.length === 0 || outputs.length === 0) return 'pill';
+	return typeDef.hasEvents ? 'mixed' : 'rect';
 }
 
 /**

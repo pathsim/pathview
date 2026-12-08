@@ -33,8 +33,10 @@ interface DefineNodeOptions {
 	/** Parameters the ports depend on, for 'derived' ports */
 	portParameters?: string[];
 	syncPorts?: boolean; // When true, output count always equals input count
+	/** An instance with the default parameters has internal events */
+	hasEvents?: boolean;
 
-	// Shape override (defaults based on the ports)
+	// Shape override (defaults based on the ports and events)
 	shape?: NodeShape;
 
 	// Parameters
@@ -86,6 +88,7 @@ export function defineNode(options: DefineNodeOptions): NodeTypeDefinition {
 		outputPolicy = 'variable',
 		portParameters,
 		syncPorts,
+		hasEvents,
 		shape,
 		params = {}
 	} = options;
@@ -109,6 +112,7 @@ export function defineNode(options: DefineNodeOptions): NodeTypeDefinition {
 		description,
 		blockClass,
 		importPath,
+		...(hasEvents ? { hasEvents } : {}),
 		shape,
 
 		ports: {

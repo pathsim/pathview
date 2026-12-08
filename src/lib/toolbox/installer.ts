@@ -37,6 +37,8 @@ export interface IntrospectedBlock extends IntrospectedPorts {
 	portParameters?: string[];
 	params: IntrospectedParam[];
 	icon?: string | null;
+	/** An instance with the default parameters has internal events */
+	hasEvents?: boolean;
 	error?: string;
 }
 

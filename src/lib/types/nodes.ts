@@ -113,7 +113,10 @@ export interface NodeTypeDefinition {
 	// SVG icon from the block class, `Block.icon()` in pathsim and toolboxes
 	icon?: string;
 
-	// Shape override (defaults based on the ports if not specified)
+	/** An instance with the default parameters has internal events, such as the sampling of a discrete block */
+	hasEvents?: boolean;
+
+	// Shape override (defaults based on the ports and events if not specified)
 	shape?: NodeShape;
 }
 

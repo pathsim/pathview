@@ -93,6 +93,7 @@ function buildBlockDefinition(block: IntrospectedBlock, selection: BlockSelectio
 		portParameters: block.portParameters,
 		shape: asShape(selection.override?.shape),
 		syncPorts: selection.override?.syncPorts || undefined,
+		hasEvents: block.hasEvents,
 		params
 	});
 
