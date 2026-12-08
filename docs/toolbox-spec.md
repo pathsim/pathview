@@ -124,7 +124,7 @@ Required contents:
 
 | File | Required | Description |
 |------|----------|-------------|
-| `blocks.json` | Yes | Block categories and class names to extract |
+| `blocks.json` | Yes | Class names of the blocks to extract |
 | `events.json` | No | Event class names to extract |
 
 Example directory structure:
@@ -149,16 +149,14 @@ scripts/config/
 
 ## 4. blocks.json Schema
 
-A `blocks.json` file declares which block classes to extract from a toolbox and how to organize them into categories.
+A `blocks.json` file declares which block classes to extract from a toolbox. The Block Library groups them by the module that defines each class (`cls.__module__`), relative to `importPath`: `pathsim.blocks.sources.Constant` is listed under `pathsim`, group `sources`. A group with a single block is shown as that block.
 
 ```json
 {
   "$schema": "../schemas/blocks.schema.json",
   "toolbox": "pathsim-controls",
   "importPath": "pathsim_controls.blocks",
-  "categories": {
-    "Controls": ["PIDController", "StateEstimator"]
-  },
+  "blocks": ["PIDController", "StateEstimator"],
   "extraDocstrings": []
 }
 ```
@@ -168,32 +166,8 @@ A `blocks.json` file declares which block classes to extract from a toolbox and 
 | `$schema` | string | No | JSON Schema reference for editor validation. Should be `"../schemas/blocks.schema.json"`. |
 | `toolbox` | string | Yes | Toolbox identifier. Must match the config directory name. |
 | `importPath` | string | Yes | Python import path to the blocks module (e.g., `"pathsim_controls.blocks"`). |
-| `categories` | object | Yes | Map of category names to arrays of block entries. Category names appear as section headers in the Block Library panel. |
+| `blocks` | string[] | Yes | Class names of the blocks, imported from `importPath`. |
 | `extraDocstrings` | string[] | No | Additional classes to extract docstrings from (not blocks themselves). Used by the core toolbox for `Subsystem` and `Interface`. |
-
-**Block entries** within each category array can be either:
-
-- **A string** -- the class name, imported from `importPath`:
-  ```json
-  "PIDController"
-  ```
-- **An object** -- for classes that live in a different module than `importPath`:
-  ```json
-  {"class": "PIDController", "import": "pathsim_controls.advanced"}
-  ```
-
-**Real-world example** (`pathsim-chem/blocks.json`):
-
-```json
-{
-  "$schema": "../schemas/blocks.schema.json",
-  "toolbox": "pathsim-chem",
-  "importPath": "pathsim_chem.tritium",
-  "categories": {
-    "Chemical": ["Process", "Bubbler4", "Splitter", "GLC"]
-  }
-}
-```
 
 ---
 
@@ -296,7 +270,7 @@ For each discovered toolbox:
 
 1. Load and validate `blocks.json`.
 2. Import the Python module specified in `importPath`.
-3. For each class name in each category:
+3. For each class name in `blocks`:
    a. Get the class object from the module via `getattr()`.
    b. Call `cls.info()` to get the metadata dict.
    c. Process `input_port_labels` and `output_port_labels` via `_process_port_labels()` -- converting the dict to a sorted list of names, `None` for variable ports, or `[]` for no ports.
@@ -351,6 +325,7 @@ export interface ExtractedParam {
 
 export interface ExtractedBlock {
   blockClass: string;
+  module: string;            // Python module that defines the class, cls.__module__
   description: string;
   docstringHtml: string;
   params: Record<string, ExtractedParam>;
@@ -360,12 +335,6 @@ export interface ExtractedBlock {
 
 export const extractedBlocks: Record<string, ExtractedBlock> = { ... };
 
-export const blockConfig: Record<string, string[]> = {
-  Sources: ["Constant", "Source", ...],
-  Controls: ["PIDController", "StateEstimator"],
-  ...
-};
-
 export const blockImportPaths: Record<string, string> = {
   "Constant": "pathsim.blocks",
   "PIDController": "pathsim_controls.blocks",
@@ -373,7 +342,7 @@ export const blockImportPaths: Record<string, string> = {
 };
 ```
 
-The `blockConfig` object maps category names (used as Block Library section headers) to arrays of block class names. The `blockImportPaths` object maps each block class name to its Python import path.
+The `blockImportPaths` object maps each offered block class name to its Python import path. The Block Library groups the blocks by their `module` relative to this import path.
 
 ### 8.2 events.ts
 
@@ -562,9 +531,7 @@ Create the directory `scripts/config/pathsim-controls/`.
   "$schema": "../schemas/blocks.schema.json",
   "toolbox": "pathsim-controls",
   "importPath": "pathsim_controls.blocks",
-  "categories": {
-    "Controls": ["PIDController", "StateEstimator"]
-  }
+  "blocks": ["PIDController", "StateEstimator"]
 }
 ```
 
@@ -692,29 +659,9 @@ The `PortLabelConfig` interface:
 | `direction` | `"input"` or `"output"` | Yes | Which port direction the labels apply to. |
 | `parser` | function | No | Custom parser to convert the param value to a `string[]`. Default uses `parsePythonList`. |
 
-### Custom shapes
+### Shapes
 
-Map your toolbox's categories to node shapes using the shape registry. Available built-in shapes: `pill`, `rect`, `circle`, `diamond`, `mixed`, `default`.
-
-**File:** `src/lib/nodes/shapes/registry.ts`
-
-```typescript
-// Add to the categoryShapeMap or call setCategoryShape:
-setCategoryShape('Controls', 'rect');
-```
-
-The existing category-to-shape mapping:
-
-| Category | Shape |
-|----------|-------|
-| Sources | `pill` |
-| Dynamic | `rect` |
-| Algebraic | `rect` |
-| Mixed | `mixed` |
-| Recording | `pill` |
-| Subsystem | `rect` |
-
-Categories not in the map use the `default` shape.
+A block without inputs or without outputs, a source or a sink, is drawn as a pill and every other block as a rectangle. A runtime toolbox can set the shape of a block in the Toolbox Manager. The shapes are defined in `src/lib/nodes/shapes/registry.ts`.
 
 ---
 
