@@ -8,10 +8,7 @@ export {
 	type ShapeDefinition,
 	registerShape,
 	getShape,
-	getAllShapes,
-	getShapeForCategory,
-	setCategoryShape,
-	getCategoryShapeMapping
+	getAllShapes
 } from './registry';
 
 export { getShapeCssClass, isSubsystem, isInterface } from './utils';
