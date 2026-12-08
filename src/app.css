@@ -728,12 +728,21 @@ body.resizing-ns {
 	padding: 0 8px 0 12px;
 }
 
+/* The active line is marked only in a focused editor, where the cursor is.
+   Read-only code and editors without focus have no marked line. */
 .cm-activeLineGutter {
 	background: transparent !important;
-	color: var(--text-muted) !important;
 }
 
 .cm-activeLine {
+	background: transparent !important;
+}
+
+.cm-focused .cm-activeLineGutter {
+	color: var(--text-muted) !important;
+}
+
+.cm-focused .cm-activeLine {
 	background: rgba(255, 255, 255, 0.02) !important;
 }
 
@@ -757,12 +766,7 @@ body.resizing-ns {
 	color: var(--text-disabled) !important;
 }
 
-[data-theme="light"] .cm-activeLineGutter {
-	background-color: transparent !important;
-	color: var(--text-muted) !important;
-}
-
-[data-theme="light"] .cm-activeLine {
+[data-theme="light"] .cm-focused .cm-activeLine {
 	background-color: rgba(0, 0, 0, 0.03) !important;
 }
 
