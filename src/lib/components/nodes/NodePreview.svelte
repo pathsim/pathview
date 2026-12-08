@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { NodeTypeDefinition } from '$lib/nodes/types';
-	import { getShapeCssClass } from '$lib/nodes/shapes';
+	import { getShapeCssClass, isSubsystem } from '$lib/nodes/shapes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { busBlockDimensions } from '$lib/constants/dimensions';
 	import BusWedge from './BusWedge.svelte';
@@ -11,7 +11,7 @@
 
 	let { node }: Props = $props();
 
-	const isSubsystemType = $derived(node.category === 'Subsystem');
+	const isSubsystemType = $derived(isSubsystem(node));
 	const shapeClass = $derived(() => getShapeCssClass(node));
 
 	// Bus blocks show their symbol instead of a block card

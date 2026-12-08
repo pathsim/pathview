@@ -59,7 +59,7 @@ describe('carrier channels', () => {
 	] as const) {
 		const definition = defineNode({
 			name,
-			category: 'Sources',
+			package: 'pathsim',
 			blockClass: name,
 			inputs: [],
 			outputs: ['out'],

@@ -3,8 +3,6 @@
  * Types for block and event registries
  */
 
-import type { NodeCategory } from './nodes';
-
 /** Parameter extracted from PathSim block */
 export interface ExtractedParam {
 	type: string;
@@ -23,13 +21,6 @@ export interface ExtractedBlock {
 	params: Record<string, ExtractedParam>;
 	inputs: string[] | null; // null = variable/unlimited, [] = none, [...] = fixed
 	outputs: string[] | null; // null = variable/unlimited, [] = none, [...] = fixed
-}
-
-/** Block category with ordering info */
-export interface BlockCategory {
-	name: NodeCategory;
-	order: number;
-	blocks: string[];
 }
 
 /** Event parameter extracted from PathSim */

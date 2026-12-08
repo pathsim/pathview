@@ -19,8 +19,6 @@ export type ToolboxSource =
 export interface BlockOverride {
 	/** Display name override (defaults to the Python class name). */
 	name?: string;
-	/** Category override (defaults to the toolbox-config category). */
-	category?: string;
 	/** Shape id (must match a shape registered in shapes/registry.ts). */
 	shape?: string;
 	/**
@@ -37,7 +35,7 @@ export interface BlockSelection {
 	className: string;
 	/** Whether to register this block. Disabled blocks are hidden but kept in config. */
 	enabled: boolean;
-	/** UI overrides (name/category/color/shape). */
+	/** UI overrides (name/shape/syncPorts). */
 	override?: BlockOverride;
 }
 

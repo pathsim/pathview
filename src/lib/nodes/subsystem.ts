@@ -6,6 +6,7 @@
 import { defineNode } from './defineNode';
 import { nodeRegistry } from './registry';
 import { extractedBlocks } from './generated/blocks';
+import { PATHSIM_PACKAGE } from '$lib/constants/nodeTypes';
 
 /**
  * Subsystem block - container for nested blocks
@@ -14,7 +15,7 @@ import { extractedBlocks } from './generated/blocks';
  */
 export const SubsystemDefinition = defineNode({
 	name: 'Subsystem',
-	category: 'Subsystem',
+	package: PATHSIM_PACKAGE,
 	description: '', // Set from extractedBlocks in registerSubsystemNodes
 	blockClass: 'Subsystem',
 	inputs: [], // Ports populated dynamically from Interface blocks
@@ -37,7 +38,7 @@ export const SubsystemDefinition = defineNode({
  */
 export const InterfaceDefinition = defineNode({
 	name: 'Interface',
-	category: 'Subsystem',
+	package: PATHSIM_PACKAGE,
 	description: '', // Set from extractedBlocks in registerSubsystemNodes
 	blockClass: 'Interface',
 	inputs: [], // Start empty - user adds ports as needed

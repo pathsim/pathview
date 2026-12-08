@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { nodeRegistry, blockConfig, registryVersion, type NodeCategory, type NodeTypeDefinition } from '$lib/nodes';
+	import { nodeRegistry, buildLibrary, registryVersion, type LibraryPackage, type NodeTypeDefinition } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
-	import { PYODIDE_HIDDEN_CATEGORIES } from '$lib/constants/python';
+	import { PYODIDE_HIDDEN_PACKAGES } from '$lib/constants/python';
 	import { getBackendType } from '$lib/pyodide/backend';
 	import { createHoverDetail } from '$lib/actions/hoverDetail.svelte';
+	import { libraryGroupsStore } from '$lib/stores/libraryGroups';
 	import NodePreview from '$lib/components/nodes/NodePreview.svelte';
-	import { BUS_CATEGORY } from '$lib/constants/nodeTypes';
+	import BlockIcon from '$lib/components/icons/BlockIcon.svelte';
 	import Icon from '$lib/components/icons/Icon.svelte';
 	interface Props {
 		onAddNode?: (type: string) => void;
@@ -30,8 +31,9 @@
 	// Search query
 	let searchQuery = $state('');
 	let searchInput: HTMLInputElement;
+	let tileContainer: HTMLDivElement;
 
-	// Keyboard navigation
+	// Keyboard navigation, index into visibleTiles
 	let selectedIndex = $state(-1);
 
 	// Track drag state to prevent click after drag
@@ -46,77 +48,69 @@
 		onVisibleChange: (visible) => ondetailvisible?.(visible)
 	});
 
+	// Open groups, collapsed by default
+	let openGroups = $state<Set<string>>(new Set());
+	const unsubscribeGroups = libraryGroupsStore.subscribe((open) => (openGroups = open));
+
 	onDestroy(() => {
 		hover.cleanup();
 		unsubscribeRegistry();
+		unsubscribeGroups();
 	});
 
-	// Collapsed categories
-	let collapsedCategories = $state<Set<string>>(new Set());
+	const groupKey = (pkg: string, group: string) => `${pkg}/${group}`;
 
-	function toggleCategory(category: string) {
-		collapsedCategories = new Set(collapsedCategories);
-		if (collapsedCategories.has(category)) {
-			collapsedCategories.delete(category);
-		} else {
-			collapsedCategories.add(category);
-		}
-	}
-
-	// Built-in category order from blockConfig + buses and Subsystem (registered separately).
-	// Runtime-added categories are appended in registration order after these.
-	const builtInCategoryOrder: NodeCategory[] = [...(Object.keys(blockConfig) as NodeCategory[]), BUS_CATEGORY, 'Subsystem'];
-
-	// Filter nodes based on search and context. Read registryTick so the
-	// derived re-runs whenever the registry changes (toolbox install/uninstall).
-	const filteredNodes = $derived(() => {
-		// Touch the tick to register the dependency
+	// Library tree of the offered blocks. Reads registryTick so it re-runs
+	// whenever the registry changes (toolbox install/uninstall).
+	const library = $derived.by(() => {
 		void registryTick;
 		let nodes = nodeRegistry.getAll().filter((node) => node.type !== NODE_TYPES.INTERFACE);
 
-		// Hide backend-incompatible categories (e.g. FMI on the Pyodide backend:
+		// Hide backend-incompatible packages (e.g. FMI on the Pyodide backend:
 		// FMU blocks need the native FMI runtime, not available in the browser).
-		if (getBackendType() === 'pyodide' && PYODIDE_HIDDEN_CATEGORIES.length > 0) {
-			const hidden = new Set(PYODIDE_HIDDEN_CATEGORIES);
-			nodes = nodes.filter((node) => !hidden.has(node.category));
+		if (getBackendType() === 'pyodide' && PYODIDE_HIDDEN_PACKAGES.length > 0) {
+			const hidden = new Set(PYODIDE_HIDDEN_PACKAGES);
+			nodes = nodes.filter((node) => !hidden.has(node.package));
 		}
-
-		if (!searchQuery.trim()) return nodes;
-		const query = searchQuery.toLowerCase();
-		return nodes.filter(
-			(node) =>
-				node.name.toLowerCase().includes(query) ||
-				node.category.toLowerCase().includes(query) ||
-				node.description.toLowerCase().includes(query)
-		);
+		return buildLibrary(nodes);
 	});
 
-	// Group by category (ordered). Built-in categories first, then any
-	// runtime-introduced categories appended in alphabetical order.
-	const groupedNodes = $derived(() => {
-		const groups = new Map<NodeCategory, NodeTypeDefinition[]>();
-		for (const node of filteredNodes()) {
-			if (!groups.has(node.category)) groups.set(node.category, []);
-			groups.get(node.category)!.push(node);
-		}
-		const ordered = new Map<NodeCategory, NodeTypeDefinition[]>();
-		for (const cat of builtInCategoryOrder) {
-			if (groups.has(cat)) ordered.set(cat, groups.get(cat)!);
-		}
-		const remaining = Array.from(groups.keys()).filter((c) => !builtInCategoryOrder.includes(c));
-		remaining.sort((a, b) => a.localeCompare(b));
-		for (const cat of remaining) ordered.set(cat, groups.get(cat)!);
-		return ordered;
+	const searching = $derived(searchQuery.trim() !== '');
+
+	// The tree as shown: in a search the matching blocks in their places of the
+	// library, every group open, without the packages and groups that have none
+	const shownLibrary = $derived.by((): LibraryPackage[] => {
+		if (!searching) return library;
+		const query = searchQuery.trim().toLowerCase();
+		const matches = (node: NodeTypeDefinition) =>
+			[node.name, node.description, node.package, node.module].some((text) =>
+				text.toLowerCase().includes(query)
+			);
+		return library
+			.map((pkg) => ({
+				name: pkg.name,
+				blocks: pkg.blocks.filter(matches),
+				groups: pkg.groups
+					.map((group) => ({ name: group.name, blocks: group.blocks.filter(matches) }))
+					.filter((group) => group.blocks.length > 0)
+			}))
+			.filter((pkg) => pkg.blocks.length > 0 || pkg.groups.length > 0);
 	});
 
-	// Flat list for keyboard navigation
-	const flatNodes = $derived(() => {
-		const result: NodeTypeDefinition[] = [];
-		for (const [, nodes] of groupedNodes()) {
-			result.push(...nodes);
-		}
-		return result;
-	});
+	const isOpen = (pkg: string, group: string) => searching || openGroups.has(groupKey(pkg, group));
+
+	// Tiles on screen in document order, for keyboard navigation
+	const visibleTiles = $derived(
+		shownLibrary.flatMap((pkg) => [
+			...pkg.blocks,
+			...pkg.groups.flatMap((group) => (isOpen(pkg.name, group.name) ? group.blocks : []))
+		])
+	);
+
+	/** Name with break opportunities between its words, `ChirpPhaseNoiseSource` breaks before `Phase`, `Noise` and `Source` */
+	function nameParts(name: string): string[] {
+		return name.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);
+	}
 
 	// Handle mouse enter to prepare drag preview and schedule detail open.
 	function handleMouseEnter(node: NodeTypeDefinition) {
@@ -174,19 +168,47 @@
 		}
 	}
 
+	/**
+	 * Tile next to the selected one in the direction of an arrow key, by the
+	 * positions of the tiles on screen, so up and down follow the grid
+	 */
+	function neighbourTile(key: string): number {
+		const tiles = Array.from(tileContainer.querySelectorAll<HTMLElement>('[data-tile]'));
+		if (key === 'ArrowLeft') return Math.max(selectedIndex - 1, 0);
+		if (key === 'ArrowRight') return Math.min(selectedIndex + 1, tiles.length - 1);
+		if (selectedIndex < 0) return key === 'ArrowDown' && tiles.length > 0 ? 0 : -1;
+
+		const from = tiles[selectedIndex].getBoundingClientRect();
+		const down = key === 'ArrowDown';
+		let best = down ? selectedIndex : -1;
+		let bestRow = Infinity;
+		let bestColumn = Infinity;
+		tiles.forEach((tile, index) => {
+			const rect = tile.getBoundingClientRect();
+			const row = down ? rect.top - from.bottom : from.top - rect.bottom;
+			if (row < 0) return;
+			const column = Math.abs(rect.left - from.left);
+			if (row < bestRow || (row === bestRow && column < bestColumn)) {
+				best = index;
+				bestRow = row;
+				bestColumn = column;
+			}
+		});
+		return best;
+	}
+
 	// Handle keyboard navigation
 	function handleKeydown(event: KeyboardEvent) {
-		const nodes = flatNodes();
-
-		if (event.key === 'ArrowDown') {
+		const sideways = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || (sideways && selectedIndex >= 0)) {
 			event.preventDefault();
-			selectedIndex = Math.min(selectedIndex + 1, nodes.length - 1);
-		} else if (event.key === 'ArrowUp') {
-			event.preventDefault();
-			selectedIndex = Math.max(selectedIndex - 1, -1);
+			selectedIndex = neighbourTile(event.key);
+			tileContainer
+				.querySelectorAll<HTMLElement>('[data-tile]')
+				[selectedIndex]?.scrollIntoView({ block: 'nearest' });
 		} else if (event.key === 'Enter' && selectedIndex >= 0) {
 			event.preventDefault();
-			const node = nodes[selectedIndex];
+			const node = visibleTiles[selectedIndex];
 			if (node && onAddNode) {
 				onAddNode(node.type);
 			}
@@ -218,8 +240,7 @@
 
 	// Check if node is selected
 	function isSelected(node: NodeTypeDefinition): boolean {
-		const nodes = flatNodes();
-		return nodes[selectedIndex]?.type === node.type;
+		return visibleTiles[selectedIndex]?.type === node.type;
 	}
 
 	// Export focus method
@@ -244,34 +265,58 @@
 		{/if}
 	</div>
 
-	<div class="node-grid-container">
-		{#each Array.from(groupedNodes().entries()) as [category, nodes]}
-			<div class="category">
-				<button class="category-header section-label" onclick={() => toggleCategory(category)}>
-					<span class="chevron" class:expanded={!collapsedCategories.has(category)}>
-						<Icon name="chevron-right" size={12} />
-					</span>
-					<span class="category-name">{category}</span>
-				</button>
-				{#if !collapsedCategories.has(category)}
-					<div class="tile-grid">
-						{#each nodes as node}
-							<button
-								class="node-tile"
-								class:selected={isSelected(node)}
-								draggable="true"
-								onmouseenter={() => handleMouseEnter(node)}
-								onmouseleave={handleMouseLeave}
-								ondragstart={(e) => handleDragStart(e, node)}
-								ondragend={handleDragEnd}
-								onclick={() => handleNodeClick(node)}
-							>
-								<NodePreview {node} />
-							</button>
-						{/each}
-					</div>
-				{/if}
+	<div class="node-grid-container" bind:this={tileContainer}>
+		{#snippet tiles(nodes: NodeTypeDefinition[])}
+			<div class="tile-grid">
+				{#each nodes as node (node.type)}
+					<button
+						class="library-tile"
+						class:selected={isSelected(node)}
+						class:no-icon={!node.icon}
+						data-tile
+						draggable="true"
+						onmouseenter={() => handleMouseEnter(node)}
+						onmouseleave={handleMouseLeave}
+						ondragstart={(e) => handleDragStart(e, node)}
+						ondragend={handleDragEnd}
+						onclick={() => handleNodeClick(node)}
+					>
+						{#if node.icon}
+							<span class="tile-icon"><BlockIcon icon={node.icon} /></span>
+						{/if}
+						<span class="tile-name">{#each nameParts(node.name) as part}{part}<wbr />{/each}</span>
+					</button>
+				{/each}
 			</div>
+		{/snippet}
+
+		{#each shownLibrary as pkg (pkg.name)}
+			<section class="package">
+				<h3 class="package-header">{pkg.name}</h3>
+				{#if pkg.blocks.length > 0}
+					{@render tiles(pkg.blocks)}
+				{/if}
+				{#each pkg.groups as group (group.name)}
+					{@const open = isOpen(pkg.name, group.name)}
+					<button
+						class="group-row"
+						disabled={searching}
+						aria-expanded={open}
+						onclick={() => libraryGroupsStore.toggle(groupKey(pkg.name, group.name))}
+					>
+						{#if !searching}
+							<span class="chevron" class:expanded={open}>
+								<Icon name="chevron-right" size={12} />
+							</span>
+						{/if}
+						<span class="group-name">{group.name}</span>
+						<span class="group-count">{group.blocks.length}</span>
+					</button>
+					{#if open}
+						{@render tiles(group.blocks)}
+					{/if}
+				{/each}
+			</section>
 		{:else}
 			<div class="empty">
 				<span>No nodes found</span>
@@ -352,75 +397,136 @@
 		   position, see issue #329 */
 		overflow-anchor: none;
 		min-height: 0;
-		padding: var(--space-md);
+		padding: 0 var(--space-md) var(--space-md);
 		background: var(--surface);
 	}
 
-	.category {
-		margin-bottom: var(--space-lg);
+	.package-header {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		margin: 0;
+		padding: var(--space-md) 0 var(--space-sm);
+		background: var(--surface);
+		font-size: var(--font-md);
+		font-weight: 600;
+		color: var(--text);
 	}
 
-	/* Typography from .section-label (app.css component library) */
-	.category-header {
+	.group-row {
 		display: flex;
 		align-items: center;
 		gap: var(--space-xs);
 		width: 100%;
-		padding: var(--space-xs) 0;
-		margin-bottom: var(--space-sm);
+		margin-top: var(--space-xs);
+		padding: var(--space-xs);
 		background: none;
 		border: none;
-		cursor: pointer;
+		border-radius: var(--radius-sm);
+		color: var(--text-muted);
+		font-size: var(--font-base);
 		text-align: left;
+		cursor: pointer;
 	}
 
-	.category-header:hover {
+	.group-row:hover:not(:disabled) {
+		background: var(--surface-hover);
 		color: var(--text);
 	}
 
-	.category-header .chevron {
+	.group-row:disabled {
+		cursor: default;
+		opacity: 1;
+	}
+
+	.group-row .chevron {
 		display: flex;
 		transition: transform var(--transition-fast);
 		flex-shrink: 0;
 	}
 
-	.category-header .chevron.expanded {
+	.group-row .chevron.expanded {
 		transform: rotate(90deg);
 	}
 
-	.category-header .category-name {
+	.group-name {
 		flex: 1;
 	}
 
+	.group-count {
+		font-size: var(--font-sm);
+		color: var(--text-disabled);
+	}
+
 	.tile-grid {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(var(--tile-size), 1fr));
 		gap: var(--space-sm);
+		padding: var(--space-xs) 0;
 	}
 
-	.node-tile {
-		background: transparent;
-		border: none;
-		padding: 0;
+	.library-tile {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-xs);
+		height: var(--tile-size);
+		min-width: 0;
+		padding: var(--space-xs);
+		background: var(--surface-raised);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		color: var(--text-muted);
 		cursor: grab;
-		transition: transform var(--transition-fast);
+		transition:
+			transform var(--transition-fast),
+			border-color var(--transition-fast),
+			color var(--transition-fast);
 	}
 
-	.node-tile:hover {
+	.tile-icon {
+		display: block;
+		flex-shrink: 0;
+		height: var(--tile-icon-height);
+		aspect-ratio: 3 / 2;
+		color: var(--accent);
+	}
+
+	.tile-name {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		max-width: 100%;
+		font-size: var(--font-sm);
+		line-height: 1.2;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+
+	.library-tile.no-icon .tile-name {
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		color: var(--text);
+	}
+
+	.library-tile:hover,
+	.library-tile.selected {
+		border-color: var(--accent);
+		color: var(--text);
+	}
+
+	.library-tile:hover {
 		transform: translateY(-2px);
 	}
 
-	.node-tile:hover :global(.node-preview) {
-		border-color: var(--accent);
+	.library-tile.selected {
 		box-shadow: 0 0 0 1px var(--accent);
 	}
 
-	.node-tile.selected :global(.node-preview) {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--accent);
-	}
-
-	.node-tile:active {
+	.library-tile:active {
 		cursor: grabbing;
 	}
 

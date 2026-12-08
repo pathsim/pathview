@@ -28,7 +28,7 @@ for (const [name, block] of Object.entries(fixtures.registry.blocks as Record<st
 	const outputs = portsFromLabels(block.outputs);
 	const definition = defineNode({
 		name,
-		category: 'Test',
+		package: 'pathsim',
 		blockClass: name,
 		inputs: inputs.names,
 		outputs: outputs.names,

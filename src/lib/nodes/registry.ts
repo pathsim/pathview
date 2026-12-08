@@ -13,9 +13,11 @@
  */
 
 import { writable, type Readable } from 'svelte/store';
-import type { NodeTypeDefinition, NodeCategory, ParamDefinition, ParamType } from './types';
+import type { NodeTypeDefinition, ParamType } from './types';
 import { defineNode, portsFromLabels } from './defineNode';
-import { extractedBlocks, blockConfig, type ExtractedBlock } from './generated/blocks';
+import { extractedBlocks, blockImportPaths, type ExtractedBlock } from './generated/blocks';
+import { libraryModule } from './library';
+import { PATHSIM_PACKAGE } from '$lib/constants/nodeTypes';
 import { syncPortBlocks } from './uiConfig';
 
 /** Marker for built-in (build-time) definitions. */
@@ -28,7 +30,6 @@ interface Entry {
 
 class NodeRegistry {
 	private nodes: Map<string, Entry> = new Map();
-	private byCategory: Map<NodeCategory, Set<string>> = new Map();
 	private bySource: Map<string, Set<string>> = new Map();
 
 	/**
@@ -44,10 +45,6 @@ class NodeRegistry {
 			this.removeFromIndexes(definition.type);
 		}
 		this.nodes.set(definition.type, { definition, source });
-
-		const cat = this.byCategory.get(definition.category) ?? new Set<string>();
-		cat.add(definition.type);
-		this.byCategory.set(definition.category, cat);
 
 		const src = this.bySource.get(source) ?? new Set<string>();
 		src.add(definition.type);
@@ -71,11 +68,6 @@ class NodeRegistry {
 	private removeFromIndexes(type: string): void {
 		const entry = this.nodes.get(type);
 		if (!entry) return;
-		const cat = this.byCategory.get(entry.definition.category);
-		if (cat) {
-			cat.delete(type);
-			if (cat.size === 0) this.byCategory.delete(entry.definition.category);
-		}
 		const src = this.bySource.get(entry.source);
 		if (src) {
 			src.delete(type);
@@ -91,24 +83,12 @@ class NodeRegistry {
 		return this.nodes.get(type)?.source;
 	}
 
-	getByCategory(category: NodeCategory): NodeTypeDefinition[] {
-		const ids = this.byCategory.get(category);
-		if (!ids) return [];
-		return Array.from(ids)
-			.map((id) => this.nodes.get(id)?.definition)
-			.filter((d): d is NodeTypeDefinition => !!d);
-	}
-
 	getBySource(source: string): NodeTypeDefinition[] {
 		const ids = this.bySource.get(source);
 		if (!ids) return [];
 		return Array.from(ids)
 			.map((id) => this.nodes.get(id)?.definition)
 			.filter((d): d is NodeTypeDefinition => !!d);
-	}
-
-	getAllCategories(): NodeCategory[] {
-		return Array.from(this.byCategory.keys());
 	}
 
 	getAllSources(): string[] {
@@ -148,11 +128,7 @@ export const nodeRegistry = new NodeRegistry();
  * - []: No ports of this type
  * - ["in", "out"]: Fixed labeled ports (locked count)
  */
-function createNodeFromExtracted(
-	name: string,
-	category: NodeCategory,
-	extracted: ExtractedBlock
-): void {
+function createNodeFromExtracted(name: string, importPath: string, extracted: ExtractedBlock): void {
 	// Build params from extracted data
 	const params: Record<
 		string,
@@ -182,7 +158,8 @@ function createNodeFromExtracted(
 
 	const definition = defineNode({
 		name,
-		category,
+		package: PATHSIM_PACKAGE,
+		module: libraryModule(extracted.module, importPath),
 		blockClass: extracted.blockClass,
 		description: extracted.description,
 		inputs: inputs.names,
@@ -209,18 +186,16 @@ function createNodeFromExtracted(
 }
 
 /**
- * Initialize registry with all blocks from generated data
+ * Initialize registry with the offered blocks from generated data, those with an import path
  */
 function initializeRegistry(): void {
-	for (const [category, blockNames] of Object.entries(blockConfig)) {
-		for (const blockName of blockNames) {
-			const extracted = extractedBlocks[blockName as keyof typeof extractedBlocks];
+	for (const [blockName, importPath] of Object.entries(blockImportPaths)) {
+		const extracted = extractedBlocks[blockName];
 
-			if (extracted) {
-				createNodeFromExtracted(blockName, category as NodeCategory, extracted);
-			} else {
-				console.warn(`Block "${blockName}" not found in extracted blocks`);
-			}
+		if (extracted) {
+			createNodeFromExtracted(blockName, importPath, extracted);
+		} else {
+			console.warn(`Block "${blockName}" not found in extracted blocks`);
 		}
 	}
 }

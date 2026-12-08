@@ -3,7 +3,7 @@
 	import { useUpdateNodeInternals } from '@xyflow/svelte';
 	import { nodeRegistry, registryVersion, nodeColor as colorOf, type NodeInstance } from '$lib/nodes';
 	import { getShapeCssClass, isSubsystem } from '$lib/nodes/shapes/index';
-	import { NODE_TYPES } from '$lib/constants/nodeTypes';
+	import { NODE_TYPES, RECORDING_TYPES } from '$lib/constants/nodeTypes';
 	import { openNodeDialog } from '$lib/stores/nodeDialog';
 	import { graphStore } from '$lib/stores/graph';
 	import { historyStore } from '$lib/stores/history';
@@ -42,7 +42,6 @@
 		registryTick; // dependency: re-read whenever the registry version bumps
 		return nodeRegistry.get(data.type);
 	});
-	const category = $derived(typeDef?.category || 'Algebraic');
 
 	// Get valid pinned params (filter out any that no longer exist in the type definition)
 	// Defined early since it's needed for dimension calculations
@@ -53,7 +52,7 @@
 	});
 
 	// Recording node hover preview
-	const isRecordingNode = $derived(category === 'Recording');
+	const isRecordingNode = $derived(RECORDING_TYPES.has(data.type));
 	let isHovered = $state(false);
 	let hoverTimeout: ReturnType<typeof setTimeout> | null = null;
 	let hasPreloaded = $state(false); // Keep mounted once preloaded

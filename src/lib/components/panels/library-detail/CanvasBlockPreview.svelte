@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { NodeTypeDefinition } from '$lib/nodes/types';
-	import { getShapeCssClass, isSubsystem } from '$lib/nodes/shapes';
+	import { getShapeCssClass, isSubsystem, isInterface } from '$lib/nodes/shapes';
 	import { busBlockDimensions, calculateNodeDimensions, getPortPositionCalc } from '$lib/constants/dimensions';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import BusWedge from '$lib/components/nodes/BusWedge.svelte';
@@ -20,7 +20,7 @@
 	const outputCount = $derived(node.ports?.outputs?.length ?? 0);
 
 	const shapeClass = $derived(getShapeCssClass(node));
-	const isSubsystemType = $derived(isSubsystem(node) || node.category === 'Subsystem');
+	const isSubsystemType = $derived(isSubsystem(node) || isInterface(node));
 	// Bus blocks are drawn as their wedge symbol, at canvas size
 	const isBus = $derived(node.type === NODE_TYPES.BUS_CREATOR || node.type === NODE_TYPES.BUS_SELECTOR);
 	const dimensions = $derived(

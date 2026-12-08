@@ -62,8 +62,6 @@
 	let resolvedDisplayName = $state('');
 	let resolvedEventsImportPath = $state<string | undefined>(undefined);
 	let toolboxId = $state('');
-	let categoryByClass = $state<Record<string, string>>({});
-	let defaultCategory = $state<string | undefined>(undefined);
 
 	// Install + discover state
 	let installStatus = $state<'idle' | 'installing' | 'discovering' | 'error'>('idle');
@@ -75,7 +73,6 @@
 	// Selection state
 	let blockSelections = $state<BlockSelection[]>([]);
 	let eventSelections = $state<EventSelection[]>([]);
-	let categoryEdits = $state<Record<string, string>>({});
 
 	// Per-row expanded override editor
 	let activeOverrideRow = $state<string | null>(null);
@@ -109,8 +106,6 @@
 		resolvedDisplayName = '';
 		resolvedEventsImportPath = undefined;
 		toolboxId = '';
-		categoryByClass = {};
-		defaultCategory = undefined;
 		installStatus = 'idle';
 		installMessage = '';
 		installError = '';
@@ -118,7 +113,6 @@
 		discoveredEvents = [];
 		blockSelections = [];
 		eventSelections = [];
-		categoryEdits = {};
 		activeOverrideRow = null;
 	}
 
@@ -150,8 +144,6 @@
 		resolvedDisplayName = entry.displayName;
 		resolvedEventsImportPath = entry.eventsImportPath;
 		toolboxId = entry.id;
-		categoryByClass = entry.categoryByClass ?? {};
-		defaultCategory = entry.defaultCategory;
 		step = 'trust';
 	}
 
@@ -163,8 +155,6 @@
 		resolvedDisplayName = displayNameInput.trim() || pkg;
 		resolvedEventsImportPath = eventsImportPathInput.trim() || undefined;
 		toolboxId = toolboxSourceKey(resolvedSource);
-		categoryByClass = {};
-		defaultCategory = undefined;
 		step = 'trust';
 	}
 
@@ -175,8 +165,6 @@
 		resolvedDisplayName = displayNameInput.trim() || urlImportPath.trim();
 		resolvedEventsImportPath = eventsImportPathInput.trim() || undefined;
 		toolboxId = toolboxSourceKey(resolvedSource);
-		categoryByClass = {};
-		defaultCategory = undefined;
 		step = 'trust';
 	}
 
@@ -197,8 +185,6 @@
 		// Content-addressed: keying the id on the code (not the filename)
 		// keeps two different uploads with the same name distinct.
 		toolboxId = toolboxSourceKey(resolvedSource);
-		categoryByClass = {};
-		defaultCategory = undefined;
 		step = 'trust';
 	}
 
@@ -230,14 +216,6 @@
 				const existing = eventSelections.find((s) => s.className === e.className);
 				return existing ?? { className: e.className, enabled: true };
 			});
-			categoryEdits = {};
-			for (const b of discovered.blocks) {
-				categoryEdits[b.className] =
-					blockSelections.find((s) => s.className === b.className)?.override?.category ??
-					categoryByClass[b.className] ??
-					defaultCategory ??
-					resolvedDisplayName;
-			}
 
 			step = 'select';
 		} catch (err) {
@@ -269,15 +247,6 @@
 	}
 	const enabledBlockCount = $derived(blockSelections.filter((s) => s.enabled).length);
 
-	function applyCategoryEdit(className: string) {
-		const cat = categoryEdits[className]?.trim();
-		blockSelections = blockSelections.map((s) =>
-			s.className === className
-				? { ...s, override: { ...(s.override ?? {}), category: cat || undefined } }
-				: s
-		);
-	}
-
 	function setOverride(
 		className: string,
 		field: 'name' | 'shape',
@@ -304,9 +273,6 @@
 
 	async function save() {
 		if (!resolvedSource) return;
-		for (const className of Object.keys(categoryEdits)) {
-			applyCategoryEdit(className);
-		}
 		const config: ToolboxConfig = {
 			id: toolboxId,
 			displayName: resolvedDisplayName,
@@ -317,10 +283,7 @@
 			blocks: blockSelections,
 			events: eventSelections
 		};
-		commitToolbox(config, { blocks: discoveredBlocks, events: discoveredEvents }, {
-			defaultCategory,
-			categoryByClass
-		});
+		commitToolbox(config, { blocks: discoveredBlocks, events: discoveredEvents });
 		onSaved?.(config);
 		onClose();
 	}
@@ -609,14 +572,6 @@
 													value={ov.name ?? ''}
 													oninput={(e) => setOverride(sel.className, 'name', (e.target as HTMLInputElement).value)}
 													placeholder={sel.className}
-												/>
-											</label>
-											<label>
-												<span>Category</span>
-												<input
-													bind:value={categoryEdits[sel.className]}
-													onblur={() => applyCategoryEdit(sel.className)}
-													placeholder={defaultCategory ?? resolvedDisplayName}
 												/>
 											</label>
 											<div class="row-override-field">

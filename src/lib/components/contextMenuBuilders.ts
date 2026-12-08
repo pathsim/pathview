@@ -16,7 +16,7 @@ import { codePreviewStore } from '$lib/stores/codePreview';
 import { codeContextStore } from '$lib/stores/codeContext';
 import { openNodeDialog } from '$lib/stores/nodeDialog';
 import { openEventDialog } from '$lib/stores/eventDialog';
-import { NODE_TYPES } from '$lib/constants/nodeTypes';
+import { NODE_TYPES, RECORDING_TYPES } from '$lib/constants/nodeTypes';
 import { triggerFitView, screenToFlow, triggerEditAnnotation } from '$lib/stores/viewActions';
 import { generateBlockCode, generateSingleEventCode } from '$lib/pyodide/pathsimRunner';
 import { generateBlockCodeHeader, generateEventCodeHeader } from '$lib/utils/codePreviewHeader';
@@ -226,7 +226,7 @@ function buildNodeMenu(nodeId: string): MenuItemType[] {
 	}
 
 	// Check if this is a recording node (Scope or Spectrum)
-	const isRecordingNode = node.type === 'Scope' || node.type === 'Spectrum';
+	const isRecordingNode = RECORDING_TYPES.has(node.type);
 	const dataSource = node.type === 'Scope' ? 'scope' : 'spectrum';
 
 	// Regular blocks

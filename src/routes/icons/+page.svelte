@@ -19,13 +19,14 @@
 
 	const defs = nodeRegistry.getAll();
 
-	const byCategory = $derived.by(() => {
+	const byPlace = $derived.by(() => {
 		const map = new Map<string, typeof defs>();
 		for (const d of defs) {
 			if (showMissingOnly && d.icon) continue;
-			const list = map.get(d.category) ?? [];
+			const place = d.module ? `${d.package}.${d.module}` : d.package;
+			const list = map.get(place) ?? [];
 			list.push(d);
-			map.set(d.category, list);
+			map.set(place, list);
 		}
 		for (const list of map.values()) list.sort((a, b) => a.name.localeCompare(b.name));
 		return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
@@ -57,9 +58,9 @@
 		</div>
 	</header>
 
-	{#each byCategory as [category, list]}
+	{#each byPlace as [place, list]}
 		<section>
-			<h2>{category} <span class="n">({list.length})</span></h2>
+			<h2>{place} <span class="n">({list.length})</span></h2>
 			<div class="grid">
 				{#each list as def}
 					{@const has = !!def.icon}
