@@ -5,24 +5,26 @@
 
 import type { NodeTypeDefinition, NodeInstance } from '$lib/types';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
-import { getShape, getShapeForCategory } from './registry';
+import { getShape } from './registry';
+
+/**
+ * Shape of a node type: its explicit shape, else a pill for sources and sinks,
+ * the blocks without inputs or without outputs, the mixed shape for the other
+ * blocks with internal events, such as discrete blocks, and a rectangle
+ * otherwise
+ */
+function shapeOf(typeDef: NodeTypeDefinition): string {
+	if (typeDef.shape) return typeDef.shape;
+	const { inputs, outputs } = typeDef.ports;
+	if (inputs.length === 0 || outputs.length === 0) return 'pill';
+	return typeDef.hasEvents ? 'mixed' : 'rect';
+}
 
 /**
  * Get CSS class for a node based on its type definition
  */
 export function getShapeCssClass(typeDef: NodeTypeDefinition): string {
-	// First check if type definition has explicit shape override
-	if (typeDef.shape) {
-		const shape = getShape(typeDef.shape);
-		if (shape) {
-			return shape.cssClass;
-		}
-	}
-
-	// Fall back to category-based shape
-	const shapeId = getShapeForCategory(typeDef.category);
-	const shape = getShape(shapeId);
-	return shape?.cssClass || 'shape-default';
+	return getShape(shapeOf(typeDef))?.cssClass || 'shape-default';
 }
 
 /**

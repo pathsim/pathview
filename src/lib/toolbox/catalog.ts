@@ -19,14 +19,6 @@ export interface CatalogEntry {
 	/** Optional events submodule. */
 	eventsImportPath?: string;
 	/**
-	 * Default category assigned to every block from this toolbox unless
-	 * overridden by `categoryByClass` or by the user in the manager.
-	 * Falls back to the toolbox display name if not set.
-	 */
-	defaultCategory?: string;
-	/** Per-class category override (takes precedence over defaultCategory). */
-	categoryByClass?: Record<string, string>;
-	/**
 	 * Seed this entry into the toolbox store on first launch so it's
 	 * preinstalled. The user can still uninstall it; the choice persists.
 	 */
@@ -39,7 +31,6 @@ export const TOOLBOX_CATALOG: CatalogEntry[] = [
 		displayName: 'pathsim-chem',
 		source: { type: 'pypi', pkg: 'pathsim-chem' },
 		importPath: 'pathsim_chem',
-		defaultCategory: 'Chemical',
 		preloaded: true
 	},
 	{
@@ -47,46 +38,36 @@ export const TOOLBOX_CATALOG: CatalogEntry[] = [
 		displayName: 'pathsim-fusion',
 		source: { type: 'pypi', pkg: 'pathsim-fusion' },
 		importPath: 'pathsim_fusion',
-		defaultCategory: 'Fusion',
 		preloaded: true
 	},
 	{
 		id: 'pathsim-batt',
 		displayName: 'pathsim-batt',
 		source: { type: 'pypi', pkg: 'pathsim-batt' },
-		importPath: 'pathsim_batt',
-		defaultCategory: 'Battery'
+		importPath: 'pathsim_batt'
 	},
 	{
 		id: 'pathsim-flight',
 		displayName: 'pathsim-flight',
 		source: { type: 'pypi', pkg: 'pathsim-flight' },
-		importPath: 'pathsim_flight',
-		defaultCategory: 'Flight'
+		importPath: 'pathsim_flight'
 	},
 	{
 		id: 'pathsim-vehicle',
 		displayName: 'pathsim-vehicle',
 		source: { type: 'pypi', pkg: 'pathsim-vehicle' },
-		importPath: 'pathsim_vehicle',
-		defaultCategory: 'Vehicle'
+		importPath: 'pathsim_vehicle'
 	},
 	{
 		id: 'pathsim-rf',
 		displayName: 'pathsim-rf',
 		source: { type: 'pypi', pkg: 'pathsim-rf' },
-		importPath: 'pathsim_rf',
-		defaultCategory: 'RF'
+		importPath: 'pathsim_rf'
 	},
 	{
 		id: 'pathsim-fmi',
 		displayName: 'pathsim-fmi',
 		source: { type: 'pypi', pkg: 'pathsim-fmi' },
-		importPath: 'pathsim_fmi',
-		defaultCategory: 'FMI'
+		importPath: 'pathsim_fmi'
 	}
 ];
-
-export function getCatalogEntry(id: string): CatalogEntry | undefined {
-	return TOOLBOX_CATALOG.find((e) => e.id === id);
-}

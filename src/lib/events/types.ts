@@ -6,9 +6,9 @@
  */
 
 export type {
-	EventCategory,
 	EventParamType,
 	EventParamDefinition,
 	EventTypeDefinition,
+	ExtractedEvent,
 	EventInstance
 } from '$lib/types/events';

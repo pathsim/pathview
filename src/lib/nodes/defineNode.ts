@@ -3,12 +3,14 @@
  * Factory function for creating node type definitions
  */
 
-import type { NodeTypeDefinition, NodeCategory, ParamType, ParamDefinition, NodeShape, BusStructure, PortPolicy } from './types';
+import type { NodeTypeDefinition, ParamType, ParamDefinition, NodeShape, BusStructure, PortPolicy } from './types';
 import { PORT_COLORS } from '$lib/utils/colors';
 
 interface DefineNodeOptions {
 	name: string;
-	category: NodeCategory;
+	/** Package and module of the block in the library, see NodeTypeDefinition */
+	package: string;
+	module?: string;
 	description?: string;
 	blockClass: string; // PathSim class name
 	/** Python module to import `blockClass` from. Optional — built-ins
@@ -31,8 +33,10 @@ interface DefineNodeOptions {
 	/** Parameters the ports depend on, for 'derived' ports */
 	portParameters?: string[];
 	syncPorts?: boolean; // When true, output count always equals input count
+	/** An instance with the default parameters has internal events */
+	hasEvents?: boolean;
 
-	// Shape override (defaults based on category)
+	// Shape override (defaults based on the ports and events)
 	shape?: NodeShape;
 
 	// Parameters
@@ -68,7 +72,8 @@ export function portsFromLabels(
 export function defineNode(options: DefineNodeOptions): NodeTypeDefinition {
 	const {
 		name,
-		category,
+		package: pkg,
+		module = '',
 		description = `${name} block`,
 		blockClass,
 		importPath,
@@ -83,6 +88,7 @@ export function defineNode(options: DefineNodeOptions): NodeTypeDefinition {
 		outputPolicy = 'variable',
 		portParameters,
 		syncPorts,
+		hasEvents,
 		shape,
 		params = {}
 	} = options;
@@ -101,10 +107,12 @@ export function defineNode(options: DefineNodeOptions): NodeTypeDefinition {
 	return {
 		type: blockClass,
 		name,
-		category,
+		package: pkg,
+		module,
 		description,
 		blockClass,
 		importPath,
+		...(hasEvents ? { hasEvents } : {}),
 		shape,
 
 		ports: {

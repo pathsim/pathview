@@ -7,7 +7,7 @@ describe('defineNode', () => {
 	it('attaches the signals of carrier ports to their port definitions', () => {
 		const def = defineNode({
 			name: 'Heater',
-			category: 'Algebraic',
+			package: 'pathsim',
 			blockClass: 'Heater',
 			inputs: ['stream', 'Q'],
 			outputs: ['stream'],
@@ -22,7 +22,7 @@ describe('defineNode', () => {
 	it('gives the fixed ports of a pathsim block their label as key', () => {
 		const def = defineNode({
 			name: 'Atan2',
-			category: 'Algebraic',
+			package: 'pathsim',
 			blockClass: 'Atan2',
 			inputs: ['a', 'b'],
 			outputs: ['y'],
@@ -33,12 +33,12 @@ describe('defineNode', () => {
 		expect(def.ports.inputs.map((p) => p.key)).toEqual(['a', 'b']);
 
 		//variable ports and ports the editor names have none
-		expect(defineNode({ name: 'Gain', category: 'Algebraic', blockClass: 'Amplifier', labeled: true }).ports.inputs[0]).not.toHaveProperty('key');
-		expect(defineNode({ name: 'Bus', category: 'Buses', blockClass: 'BusCreator', outputs: ['bus'], outputPolicy: 'fixed' }).ports.outputs[0]).not.toHaveProperty('key');
+		expect(defineNode({ name: 'Gain', package: 'pathsim', blockClass: 'Amplifier', labeled: true }).ports.inputs[0]).not.toHaveProperty('key');
+		expect(defineNode({ name: 'Bus', package: 'Buses', blockClass: 'BusCreator', outputs: ['bus'], outputPolicy: 'fixed' }).ports.outputs[0]).not.toHaveProperty('key');
 	});
 
 	it('leaves plain ports without a bus', () => {
-		const def = defineNode({ name: 'Gain', category: 'Algebraic', blockClass: 'Amplifier' });
+		const def = defineNode({ name: 'Gain', package: 'pathsim', blockClass: 'Amplifier' });
 		expect(def.ports.inputs[0]).not.toHaveProperty('bus');
 	});
 });

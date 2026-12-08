@@ -7,7 +7,9 @@
 	import { historyStore } from '$lib/stores/history';
 	import { screenToFlow } from '$lib/stores/viewActions';
 	import { createHoverDetail } from '$lib/actions/hoverDetail.svelte';
+	import { createLibraryTreeStore } from '$lib/library/store';
 	import EventPreview from '$lib/components/nodes/EventPreview.svelte';
+	import LibraryTree from './LibraryTree.svelte';
 
 	interface Props {
 		onAddEvent?: (type: string) => void;
@@ -16,6 +18,8 @@
 	}
 
 	let { onAddEvent, ondetailvisible, onhoveritem }: Props = $props();
+
+	const treeStore = createLibraryTreeStore('events');
 
 	// Re-derive event types whenever the registry changes (runtime install/uninstall)
 	let registryTick = $state(0);
@@ -108,49 +112,25 @@
 	}
 </script>
 
-<div class="events-panel">
-	<div class="event-grid-container">
-		<div class="tile-grid">
-			{#each eventTypes as eventType}
-				<button
-					class="event-tile"
-					draggable={true}
-					onmouseenter={() => handleMouseEnter(eventType)}
-					onmouseleave={handleMouseLeave}
-					ondragstart={(e) => handleDragStart(e, eventType)}
-					ondragend={handleDragEnd}
-					onclick={() => handleEventClick(eventType)}
-				>
-					<EventPreview event={eventType} />
-				</button>
-			{/each}
-		</div>
-	</div>
-
-</div>
+<LibraryTree items={eventTypes} store={treeStore} noun="events" onactivate={handleEventClick}>
+	{#snippet tile(eventType, selected)}
+		<button
+			class="event-tile"
+			class:selected
+			data-tile
+			draggable={true}
+			onmouseenter={() => handleMouseEnter(eventType)}
+			onmouseleave={handleMouseLeave}
+			ondragstart={(e) => handleDragStart(e, eventType)}
+			ondragend={handleDragEnd}
+			onclick={() => handleEventClick(eventType)}
+		>
+			<EventPreview event={eventType} showIcon />
+		</button>
+	{/snippet}
+</LibraryTree>
 
 <style>
-	.events-panel {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		min-height: 0;
-	}
-
-	.event-grid-container {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding: var(--space-md);
-		background: var(--surface);
-	}
-
-	.tile-grid {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-sm);
-	}
-
 	.event-tile {
 		background: transparent;
 		border: none;
@@ -163,13 +143,12 @@
 		transform: translateY(-2px);
 	}
 
-	.event-tile:hover :global(.event-preview) {
+	.event-tile:hover :global(.event-preview),
+	.event-tile.selected :global(.event-preview) {
 		border-color: var(--accent);
-		box-shadow: 0 0 0 1px var(--accent);
 	}
 
 	.event-tile:active {
 		cursor: grabbing;
 	}
-
 </style>

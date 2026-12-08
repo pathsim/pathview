@@ -3,8 +3,6 @@
  * Data-driven shape definitions for nodes
  */
 
-import type { NodeCategory } from '$lib/types';
-
 /** Shape definition */
 export interface ShapeDefinition {
 	id: string;
@@ -81,30 +79,3 @@ registerShape({
 	borderRadius: '8px',
 	svgRadius: 8
 });
-
-/** Category to shape mapping */
-const categoryShapeMap: Record<string, string> = {
-	Sources: 'pill',
-	Dynamic: 'rect',
-	Algebraic: 'rect',
-	Logic: 'rect',
-	Discrete: 'mixed',
-	Recording: 'pill',
-	Subsystem: 'rect',
-	Chemical: 'rect'
-};
-
-/** Get shape ID for a category */
-export function getShapeForCategory(category: NodeCategory | string): string {
-	return categoryShapeMap[category] || 'default';
-}
-
-/** Update category to shape mapping */
-export function setCategoryShape(category: string, shapeId: string): void {
-	categoryShapeMap[category] = shapeId;
-}
-
-/** Get the category-shape mapping (for UI/debugging) */
-export function getCategoryShapeMapping(): Record<string, string> {
-	return { ...categoryShapeMap };
-}

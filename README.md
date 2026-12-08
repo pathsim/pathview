@@ -240,17 +240,15 @@ from pathsim.blocks import YourNewBlock
 
 ### 2. Add to block configuration
 
-Edit `scripts/config/pathsim/blocks.json` and add the block class name to the appropriate category:
+Edit `scripts/config/pathsim/blocks.json` and add the block class name to the list of blocks. The Block Library groups it by the module that defines it in `pathsim.blocks`:
 
 ```json
 {
-  "categories": {
-    "Algebraic": [
-      "Adder",
-      "Multiplier",
-      "YourNewBlock"
-    ]
-  }
+  "blocks": [
+    "Adder",
+    "Multiplier",
+    "YourNewBlock"
+  ]
 }
 ```
 
@@ -329,7 +327,7 @@ Users install toolboxes from the **Toolbox Manager** dialog without rebuilding t
 - **URL** — load a wheel or sdist hosted anywhere
 - **Inline** — paste / upload a `.py` module to register ad-hoc blocks for one session
 
-Once installed, PathView introspects the module's `Block` (and optional `Event`) subclasses, registers them as new node types, and persists the selection to `localStorage` so it replays on reload. The user can disable individual blocks, override their category, name, shape, or `syncPorts` flag, and uninstall the toolbox at any time. Saving a `.pvm` file embeds the list of toolbox dependencies; opening one elsewhere prompts to install missing pieces.
+Once installed, PathView introspects the module's `Block` (and optional `Event`) subclasses, registers them as new node types, and persists the selection to `localStorage` so it replays on reload. The user can disable individual blocks, override their name, shape, or `syncPorts` flag, and uninstall the toolbox at any time. Saving a `.pvm` file embeds the list of toolbox dependencies; opening one elsewhere prompts to install missing pieces.
 
 Implementation lives in `src/lib/toolbox/` (catalog, installer, register, persistence). The curated catalog of one-click installable toolboxes is in `catalog.ts`:
 
@@ -340,7 +338,6 @@ export const TOOLBOX_CATALOG: CatalogEntry[] = [
     displayName: 'pathsim-chem',
     source: { type: 'pypi', pkg: 'pathsim-chem' },
     importPath: 'pathsim_chem',
-    defaultCategory: 'Chemical',
     preloaded: true   // seeded into store on first launch
   }
 ];
@@ -355,7 +352,7 @@ For the toolbox-package contract (which Python conventions a toolbox must follow
 For toolboxes that should be available without an install step (e.g. the core `pathsim` toolbox itself), block metadata is extracted at build time:
 
 1. Add the package to `scripts/config/requirements-pyodide.txt` so Pyodide can install it.
-2. Create `scripts/config/<toolbox-id>/blocks.json` (and optionally `events.json`) listing the categories and block class names.
+2. Create `scripts/config/<toolbox-id>/blocks.json` (and optionally `events.json`) listing the block class names.
 3. Run `npm run extract` to regenerate the TypeScript registry under `src/lib/*/generated/`.
 
 The build-time path is appropriate when a toolbox is part of the core deployment; for everything else prefer the runtime path, which avoids a redeploy.
@@ -726,21 +723,11 @@ https://view.pathsim.org/?modelgh=pathsim/pathview/static/examples/feedback-syst
 
 ## Node Styling
 
-Nodes are styled based on their category, with CSS-driven shapes and colors.
+Nodes are styled with CSS-driven shapes and colors.
 
-### Shapes by Category
+### Shapes
 
-| Category | Shape | Border Radius |
-|----------|-------|---------------|
-| Sources | Pill | 20px |
-| Dynamic | Rectangle | 4px |
-| Algebraic | Rectangle | 4px |
-| Logic | Rectangle | 4px |
-| Discrete | Asymmetric | 12px 4px 12px 4px |
-| Recording | Pill | 20px |
-| Subsystem | Rectangle | 4px |
-
-Shapes are defined in `src/lib/nodes/shapes/registry.ts` and applied via CSS classes (`.shape-pill`, `.shape-rect`, etc.).
+A block without inputs or without outputs, a source or a sink, is drawn as a pill (20px border radius) and every other block as a rectangle (4px). A runtime toolbox can set the shape of a block in the Toolbox Manager. Shapes are defined in `src/lib/nodes/shapes/registry.ts` and applied via CSS classes (`.shape-pill`, `.shape-rect`, etc.).
 
 ### Colors
 
@@ -776,11 +763,6 @@ Port labels show the name of each input/output port alongside the node. Toggle g
    .shape-hexagon {
      clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
    }
-   ```
-
-3. Optionally map categories to the new shape:
-   ```typescript
-   setCategoryShape('MyCategory', 'hexagon');
    ```
 
 ---

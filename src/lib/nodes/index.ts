@@ -15,8 +15,9 @@ export { nodeColor } from './color';
 // Re-export defineNode helper
 export { defineNode } from './defineNode';
 
-// Re-export generated block config for external use
-export { blockConfig, extractedBlocks } from './generated/blocks';
+// Re-export generated block data for external use
+export { extractedBlocks } from './generated/blocks';
+
 
 // Register subsystem nodes after main registry is initialized
 import { registerSubsystemNodes } from './subsystem';

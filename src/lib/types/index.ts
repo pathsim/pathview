@@ -15,7 +15,6 @@ export type {
 	PortInstance,
 	ParamType,
 	ParamDefinition,
-	NodeCategory,
 	NodeShape,
 	NodeTypeDefinition,
 	SubsystemGraph,
@@ -26,7 +25,6 @@ export type {
 
 // Event types
 export type {
-	EventCategory,
 	EventParamType,
 	EventParamDefinition,
 	EventTypeDefinition,
@@ -64,7 +62,6 @@ export type {
 export type {
 	ExtractedParam,
 	ExtractedBlock,
-	BlockCategory,
 	ExtractedEventParam,
 	ExtractedEvent,
 	ExtractedSimulationParam

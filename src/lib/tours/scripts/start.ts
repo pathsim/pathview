@@ -46,12 +46,12 @@ export const startTour: TourScript = {
 			name: 'blocks',
 			toggleBody: `<p>Opens the Block Library panel on the left.</p><p>Shortcut: <kbd>B</kbd></p>`,
 			contentBody: `
-				<p>Every available block grouped by category:</p>
+				<p>Every available block, grouped by its Python package and module:</p>
 				<ul>
-					<li>Search by name across all categories</li>
+					<li>Search by name, module or package</li>
 					<li>Drag onto canvas, or click to add at center</li>
 					<li>Hover any block for a detail panel with preview and full documentation</li>
-					<li>Categories collapse for cleaner navigation</li>
+					<li>Modules open and close with a click and stay that way</li>
 				</ul>
 			`,
 			// The Toolbox-Manager opener button lives inside this panel, so

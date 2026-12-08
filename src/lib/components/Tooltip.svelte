@@ -33,6 +33,7 @@
 			clearTimeout(hideTimeout);
 			hideTimeout = null;
 		}
+		if (showTimeout) clearTimeout(showTimeout);
 
 		showTimeout = setTimeout(() => {
 			const rect = element.getBoundingClientRect();
@@ -105,11 +106,22 @@
 		let maxWidth = typeof params === 'string' ? undefined : params.maxWidth;
 		let position = typeof params === 'string' ? 'bottom' : (params.position ?? 'bottom');
 
-		function handleMouseEnter() {
+		// The tooltip of a hovered element follows its parameters, which can
+		// change while it is shown, e.g. when a click toggles what it describes
+		let hovered = false;
+
+		function show() {
 			if (text) showTooltip(text, node, position, shortcut, maxWidth);
+			else hideTooltip();
+		}
+
+		function handleMouseEnter() {
+			hovered = true;
+			show();
 		}
 
 		function handleMouseLeave() {
+			hovered = false;
 			hideTooltip();
 		}
 
@@ -123,6 +135,7 @@
 				shortcut = typeof newParams === 'string' ? undefined : newParams.shortcut;
 				maxWidth = typeof newParams === 'string' ? undefined : newParams.maxWidth;
 				position = typeof newParams === 'string' ? 'bottom' : (newParams.position ?? 'bottom');
+				if (hovered) show();
 			},
 			destroy() {
 				node.removeEventListener('mouseenter', handleMouseEnter);

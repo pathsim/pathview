@@ -22,30 +22,15 @@ export const CODE_SECTIONS = {
 } as const;
 
 /**
- * Category order for organizing blocks in formatted export
+ * Packages of the block library hidden when running on the Pyodide (in-browser)
+ * backend, configurable per distribution via `VITE_PYODIDE_HIDDEN_PACKAGES`
+ * (comma-separated, as the package names appear in the library). Empty by
+ * default. Use this for packages whose blocks can't work in the browser sandbox
+ * (e.g. `pathsim-fmi`, whose blocks drive an external .fmu through a native
+ * runtime) so they're only offered on a native backend.
  */
-export const BLOCK_CATEGORY_ORDER: string[] = [
-	'Sources',
-	'Dynamic',
-	'DAE',
-	'Algebraic',
-	'Logic',
-	'Discrete',
-	'FMI',
-	'Recording',
-	'Buses',
-	'Subsystem'
-];
-
-/**
- * Block categories hidden when running on the Pyodide (in-browser) backend,
- * configurable per distribution via `VITE_PYODIDE_HIDDEN_CATEGORIES`
- * (comma-separated). Empty by default. Use this for categories whose blocks
- * can't work in the browser sandbox (e.g. FMI/FMU blocks that drive an external
- * .fmu through a native runtime) so they're only offered on a native backend.
- */
-export const PYODIDE_HIDDEN_CATEGORIES: string[] = (
-	(import.meta.env.VITE_PYODIDE_HIDDEN_CATEGORIES as string | undefined) ?? ''
+export const PYODIDE_HIDDEN_PACKAGES: string[] = (
+	(import.meta.env.VITE_PYODIDE_HIDDEN_PACKAGES as string | undefined) ?? ''
 )
 	.split(',')
 	.map((c) => c.trim())

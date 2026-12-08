@@ -29,21 +29,28 @@ export interface IntrospectedPorts {
 /** Raw block metadata as returned by pathview_introspect_blocks. */
 export interface IntrospectedBlock extends IntrospectedPorts {
 	className: string;
+	/** Python module that defines the class, `cls.__module__` */
+	module: string;
 	description: string;
 	docstringHtml: string;
 	/** Parameters the ports depend on, the ports above are those of the default parameters */
 	portParameters?: string[];
 	params: IntrospectedParam[];
 	icon?: string | null;
+	/** An instance with the default parameters has internal events */
+	hasEvents?: boolean;
 	error?: string;
 }
 
 /** Raw event metadata as returned by pathview_introspect_events. */
 export interface IntrospectedEvent {
 	className: string;
+	/** Python module that defines the class, `cls.__module__` */
+	module: string;
 	description: string;
 	docstringHtml: string;
 	params: IntrospectedParam[];
+	icon?: string | null;
 }
 
 /**

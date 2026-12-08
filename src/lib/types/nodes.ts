@@ -66,20 +66,17 @@ export interface ParamDefinition {
 	options?: string[]; // For enum-like strings
 }
 
-/**
- * Node type category. Open-ended string so runtime-installed toolboxes can
- * introduce new categories without source edits.
- */
-export type NodeCategory = string;
-
-/** Node shape override (defaults based on category if not specified) */
+/** Node shape override (defaults based on the ports if not specified) */
 export type NodeShape = 'pill' | 'rect' | 'circle' | 'diamond';
 
 /** Node type definition (static metadata - like Python class) */
 export interface NodeTypeDefinition {
 	type: string; // Block class name: 'Constant', 'Integrator', etc.
 	name: string; // Display name: 'Constant'
-	category: NodeCategory;
+	/** Top level of the block library: the Python package ('pathsim' or a toolbox name) */
+	package: string;
+	/** Module or subpackage of the package that defines the block ('sources', 'process'), '' for a block at the package root */
+	module: string;
 	description: string;
 	color?: string; // Optional custom color (defaults to pathsim-blue)
 
@@ -116,7 +113,10 @@ export interface NodeTypeDefinition {
 	// SVG icon from the block class, `Block.icon()` in pathsim and toolboxes
 	icon?: string;
 
-	// Shape override (defaults based on category if not specified)
+	/** An instance with the default parameters has internal events, such as the sampling of a discrete block */
+	hasEvents?: boolean;
+
+	// Shape override (defaults based on the ports and events if not specified)
 	shape?: NodeShape;
 }
 

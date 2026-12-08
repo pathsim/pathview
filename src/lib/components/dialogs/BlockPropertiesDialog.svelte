@@ -18,7 +18,7 @@
 	import Icon from '$lib/components/icons/Icon.svelte';
 	import { DEFAULT_NODE_COLOR } from '$lib/utils/colors';
 	import { exportComponent } from '$lib/schema/componentOps';
-	import { NODE_TYPES } from '$lib/constants/nodeTypes';
+	import { NODE_TYPES, RECORDING_TYPES } from '$lib/constants/nodeTypes';
 	import { exportRecordingData } from '$lib/utils/csvExport';
 	import { createRecordingDataState } from '$lib/stores/recordingData.svelte';
 	import { getPortLabelConfigs } from '$lib/nodes/uiConfig';
@@ -241,7 +241,7 @@
 	}
 
 	// Check if node is a recording node (Scope or Spectrum)
-	const isRecordingNode = $derived(node?.type === 'Scope' || node?.type === 'Spectrum');
+	const isRecordingNode = $derived(!!node && RECORDING_TYPES.has(node.type));
 
 	// Shared recording data state (for CSV export button)
 	const recordingData = createRecordingDataState();

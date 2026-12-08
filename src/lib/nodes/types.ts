@@ -14,7 +14,6 @@ export type {
 	PortPolicy,
 	ParamType,
 	ParamDefinition,
-	NodeCategory,
 	NodeShape,
 	NodeTypeDefinition,
 	SubsystemGraph,

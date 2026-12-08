@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { nodeRegistry, blockConfig, registryVersion, type NodeCategory, type NodeTypeDefinition } from '$lib/nodes';
+	import { nodeRegistry, registryVersion, type NodeTypeDefinition } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
-	import { PYODIDE_HIDDEN_CATEGORIES } from '$lib/constants/python';
+	import { PYODIDE_HIDDEN_PACKAGES } from '$lib/constants/python';
 	import { getBackendType } from '$lib/pyodide/backend';
 	import { createHoverDetail } from '$lib/actions/hoverDetail.svelte';
-	import NodePreview from '$lib/components/nodes/NodePreview.svelte';
-	import { BUS_CATEGORY } from '$lib/constants/nodeTypes';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import { createLibraryTreeStore } from '$lib/library/store';
+	import BlockPreview from '$lib/components/nodes/BlockPreview.svelte';
+	import LibraryTree from './LibraryTree.svelte';
+
 	interface Props {
 		onAddNode?: (type: string) => void;
 		focusSearch?: boolean;
@@ -22,17 +23,13 @@
 
 	let { onAddNode, focusSearch = false, ondetailvisible, onhoveritem }: Props = $props();
 
+	const treeStore = createLibraryTreeStore('blocks');
+	let libraryTree: LibraryTree<NodeTypeDefinition>;
+
 	// Registry change counter — read it inside derived blocks so they re-run
 	// whenever a toolbox install/uninstall mutates the registry.
 	let registryTick = $state(0);
 	const unsubscribeRegistry = registryVersion.subscribe((v) => (registryTick = v));
-
-	// Search query
-	let searchQuery = $state('');
-	let searchInput: HTMLInputElement;
-
-	// Keyboard navigation
-	let selectedIndex = $state(-1);
 
 	// Track drag state to prevent click after drag
 	let isDragging = $state(false);
@@ -51,71 +48,19 @@
 		unsubscribeRegistry();
 	});
 
-	// Collapsed categories
-	let collapsedCategories = $state<Set<string>>(new Set());
-
-	function toggleCategory(category: string) {
-		collapsedCategories = new Set(collapsedCategories);
-		if (collapsedCategories.has(category)) {
-			collapsedCategories.delete(category);
-		} else {
-			collapsedCategories.add(category);
-		}
-	}
-
-	// Built-in category order from blockConfig + buses and Subsystem (registered separately).
-	// Runtime-added categories are appended in registration order after these.
-	const builtInCategoryOrder: NodeCategory[] = [...(Object.keys(blockConfig) as NodeCategory[]), BUS_CATEGORY, 'Subsystem'];
-
-	// Filter nodes based on search and context. Read registryTick so the
-	// derived re-runs whenever the registry changes (toolbox install/uninstall).
-	const filteredNodes = $derived(() => {
-		// Touch the tick to register the dependency
+	// The offered blocks. Reads registryTick so it re-runs whenever the
+	// registry changes (toolbox install/uninstall).
+	const blocks = $derived.by(() => {
 		void registryTick;
-		let nodes = nodeRegistry.getAll().filter((node) => node.type !== NODE_TYPES.INTERFACE);
+		const nodes = nodeRegistry.getAll().filter((node) => node.type !== NODE_TYPES.INTERFACE);
 
-		// Hide backend-incompatible categories (e.g. FMI on the Pyodide backend:
+		// Hide backend-incompatible packages (e.g. FMI on the Pyodide backend:
 		// FMU blocks need the native FMI runtime, not available in the browser).
-		if (getBackendType() === 'pyodide' && PYODIDE_HIDDEN_CATEGORIES.length > 0) {
-			const hidden = new Set(PYODIDE_HIDDEN_CATEGORIES);
-			nodes = nodes.filter((node) => !hidden.has(node.category));
+		if (getBackendType() === 'pyodide' && PYODIDE_HIDDEN_PACKAGES.length > 0) {
+			const hidden = new Set(PYODIDE_HIDDEN_PACKAGES);
+			return nodes.filter((node) => !hidden.has(node.package));
 		}
-
-		if (!searchQuery.trim()) return nodes;
-		const query = searchQuery.toLowerCase();
-		return nodes.filter(
-			(node) =>
-				node.name.toLowerCase().includes(query) ||
-				node.category.toLowerCase().includes(query) ||
-				node.description.toLowerCase().includes(query)
-		);
-	});
-
-	// Group by category (ordered). Built-in categories first, then any
-	// runtime-introduced categories appended in alphabetical order.
-	const groupedNodes = $derived(() => {
-		const groups = new Map<NodeCategory, NodeTypeDefinition[]>();
-		for (const node of filteredNodes()) {
-			if (!groups.has(node.category)) groups.set(node.category, []);
-			groups.get(node.category)!.push(node);
-		}
-		const ordered = new Map<NodeCategory, NodeTypeDefinition[]>();
-		for (const cat of builtInCategoryOrder) {
-			if (groups.has(cat)) ordered.set(cat, groups.get(cat)!);
-		}
-		const remaining = Array.from(groups.keys()).filter((c) => !builtInCategoryOrder.includes(c));
-		remaining.sort((a, b) => a.localeCompare(b));
-		for (const cat of remaining) ordered.set(cat, groups.get(cat)!);
-		return ordered;
-	});
-
-	// Flat list for keyboard navigation
-	const flatNodes = $derived(() => {
-		const result: NodeTypeDefinition[] = [];
-		for (const [, nodes] of groupedNodes()) {
-			result.push(...nodes);
-		}
-		return result;
+		return nodes;
 	});
 
 	// Handle mouse enter to prepare drag preview and schedule detail open.
@@ -147,11 +92,7 @@
 			// Use the pre-rendered preview as drag image, centered on cursor
 			if (dragPreviewElement) {
 				const rect = dragPreviewElement.getBoundingClientRect();
-				event.dataTransfer.setDragImage(
-					dragPreviewElement,
-					rect.width / 2,
-					rect.height / 2
-				);
+				event.dataTransfer.setDragImage(dragPreviewElement, rect.width / 2, rect.height / 2);
 			}
 		}
 	}
@@ -169,274 +110,75 @@
 	function handleNodeClick(node: NodeTypeDefinition) {
 		if (isDragging) return;
 		hideDetailNow();
-		if (onAddNode) {
-			onAddNode(node.type);
-		}
-	}
-
-	// Handle keyboard navigation
-	function handleKeydown(event: KeyboardEvent) {
-		const nodes = flatNodes();
-
-		if (event.key === 'ArrowDown') {
-			event.preventDefault();
-			selectedIndex = Math.min(selectedIndex + 1, nodes.length - 1);
-		} else if (event.key === 'ArrowUp') {
-			event.preventDefault();
-			selectedIndex = Math.max(selectedIndex - 1, -1);
-		} else if (event.key === 'Enter' && selectedIndex >= 0) {
-			event.preventDefault();
-			const node = nodes[selectedIndex];
-			if (node && onAddNode) {
-				onAddNode(node.type);
-			}
-		} else if (event.key === 'Escape') {
-			if (searchQuery) {
-				// First Escape: clear search
-				searchQuery = '';
-				selectedIndex = -1;
-				event.stopPropagation();
-			} else {
-				// Second Escape: unfocus search input
-				searchInput?.blur();
-			}
-		}
-	}
-
-	// Reset selection when search changes
-	$effect(() => {
-		searchQuery; // dependency
-		selectedIndex = searchQuery ? 0 : -1;
-	});
-
-	// Focus search input when requested
-	$effect(() => {
-		if (focusSearch && searchInput) {
-			searchInput.focus();
-		}
-	});
-
-	// Check if node is selected
-	function isSelected(node: NodeTypeDefinition): boolean {
-		const nodes = flatNodes();
-		return nodes[selectedIndex]?.type === node.type;
+		onAddNode?.(node.type);
 	}
 
 	// Export focus method
 	export function focus() {
-		searchInput?.focus();
+		libraryTree?.focus();
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="node-library" onkeydown={handleKeydown}>
-	<div class="search-container">
-		<span class="search-icon"><Icon name="search" size={14} /></span>
-		<input
-			bind:this={searchInput}
-			type="text"
-			placeholder="Search nodes..."
-			bind:value={searchQuery}
-			class="search-input"
-		/>
-		{#if searchQuery}
-			<button class="clear-btn" onclick={() => (searchQuery = '')}><Icon name="x" size={12} /></button>
-		{/if}
-	</div>
+<LibraryTree
+	bind:this={libraryTree}
+	items={blocks}
+	store={treeStore}
+	noun="blocks"
+	{focusSearch}
+	onactivate={(node) => onAddNode?.(node.type)}
+>
+	{#snippet tile(node, selected)}
+		<button
+			class="library-tile"
+			class:selected
+			data-tile
+			draggable="true"
+			onmouseenter={() => handleMouseEnter(node)}
+			onmouseleave={handleMouseLeave}
+			ondragstart={(e) => handleDragStart(e, node)}
+			ondragend={handleDragEnd}
+			onclick={() => handleNodeClick(node)}
+		>
+			<BlockPreview {node} showIcon compact />
+		</button>
+	{/snippet}
+</LibraryTree>
 
-	<div class="node-grid-container">
-		{#each Array.from(groupedNodes().entries()) as [category, nodes]}
-			<div class="category">
-				<button class="category-header section-label" onclick={() => toggleCategory(category)}>
-					<span class="chevron" class:expanded={!collapsedCategories.has(category)}>
-						<Icon name="chevron-right" size={12} />
-					</span>
-					<span class="category-name">{category}</span>
-				</button>
-				{#if !collapsedCategories.has(category)}
-					<div class="tile-grid">
-						{#each nodes as node}
-							<button
-								class="node-tile"
-								class:selected={isSelected(node)}
-								draggable="true"
-								onmouseenter={() => handleMouseEnter(node)}
-								onmouseleave={handleMouseLeave}
-								ondragstart={(e) => handleDragStart(e, node)}
-								ondragend={handleDragEnd}
-								onclick={() => handleNodeClick(node)}
-							>
-								<NodePreview {node} />
-							</button>
-						{/each}
-					</div>
-				{/if}
-			</div>
-		{:else}
-			<div class="empty">
-				<span>No nodes found</span>
-				<span class="hint">Try "gain", "source", or "plot"</span>
-			</div>
-		{/each}
-	</div>
-
-	<!-- Hidden drag preview container (rendered off-screen, used as drag image) -->
-	<div class="drag-preview-container" aria-hidden="true">
-		{#if dragPreviewNode}
-			<div bind:this={dragPreviewElement} class="drag-preview-wrapper">
-				<NodePreview node={dragPreviewNode} />
-			</div>
-		{/if}
-	</div>
+<!-- Hidden drag preview container (rendered off-screen, used as drag image) -->
+<div class="drag-preview-container" aria-hidden="true">
+	{#if dragPreviewNode}
+		<div bind:this={dragPreviewElement} class="drag-preview-wrapper">
+			<BlockPreview node={dragPreviewNode} showIcon />
+		</div>
+	{/if}
 </div>
 
 <style>
-	.node-library {
+	/* The blocks as they appear on the canvas, all of the width of a block with a short name */
+	.library-tile {
 		display: flex;
-		flex-direction: column;
-		flex: 1;
-		min-height: 0;
-	}
-
-	.search-container {
-		flex-shrink: 0;
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
-		height: var(--header-height);
-		padding: 0 var(--space-md);
-		border-bottom: 1px solid var(--border);
-	}
-
-	.search-icon {
-		color: var(--text-muted);
-		flex-shrink: 0;
-	}
-
-	.search-input {
-		flex: 1;
-		background: transparent;
-		border: none;
-		border-radius: 0;
-		font-size: var(--font-base);
-		color: var(--text);
-		outline: none;
-		box-shadow: none;
 		padding: 0;
-	}
-
-	.search-input::placeholder {
-		color: var(--text-muted);
-	}
-
-	.clear-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
 		background: none;
 		border: none;
-		color: var(--text-muted);
-		padding: 2px;
-		cursor: pointer;
-	}
-
-	.clear-btn:hover {
-		color: var(--text);
-	}
-
-	.node-grid-container {
-		flex: 1;
-		overflow-y: auto;
-		/* Chromium scroll anchoring miscalculates the hover-driven layout
-		   changes (tile translateY, detail panel) and jumps the scroll
-		   position, see issue #329 */
-		overflow-anchor: none;
-		min-height: 0;
-		padding: var(--space-md);
-		background: var(--surface);
-	}
-
-	.category {
-		margin-bottom: var(--space-lg);
-	}
-
-	/* Typography from .section-label (app.css component library) */
-	.category-header {
-		display: flex;
-		align-items: center;
-		gap: var(--space-xs);
-		width: 100%;
-		padding: var(--space-xs) 0;
-		margin-bottom: var(--space-sm);
-		background: none;
-		border: none;
-		cursor: pointer;
-		text-align: left;
-	}
-
-	.category-header:hover {
-		color: var(--text);
-	}
-
-	.category-header .chevron {
-		display: flex;
-		transition: transform var(--transition-fast);
-		flex-shrink: 0;
-	}
-
-	.category-header .chevron.expanded {
-		transform: rotate(90deg);
-	}
-
-	.category-header .category-name {
-		flex: 1;
-	}
-
-	.tile-grid {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-sm);
-	}
-
-	.node-tile {
-		background: transparent;
-		border: none;
-		padding: 0;
 		cursor: grab;
 		transition: transform var(--transition-fast);
 	}
 
-	.node-tile:hover {
+	.library-tile :global(.cbp-node) {
+		transition: border-color var(--transition-fast);
+	}
+
+	.library-tile:hover :global(.cbp-node),
+	.library-tile.selected :global(.cbp-node) {
+		border-color: var(--accent);
+	}
+
+	.library-tile:hover {
 		transform: translateY(-2px);
 	}
 
-	.node-tile:hover :global(.node-preview) {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 1px var(--accent);
-	}
-
-	.node-tile.selected :global(.node-preview) {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--accent);
-	}
-
-	.node-tile:active {
+	.library-tile:active {
 		cursor: grabbing;
-	}
-
-	.empty {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-xs);
-		padding: var(--space-xl);
-		text-align: center;
-		color: var(--text-muted);
-		font-size: 12px;
-	}
-
-	.empty .hint {
-		font-size: 10px;
-		color: var(--text-disabled);
 	}
 
 	/* Hidden container for drag preview image */

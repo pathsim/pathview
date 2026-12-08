@@ -34,7 +34,7 @@ from pathview_introspect import (  # noqa: E402
     infer_type as infer_param_type,
     extract_block,
     extract_event,
-    block_icon,
+    class_icon,
 )
 
 
@@ -175,14 +175,13 @@ class BlockExtractor:
         self.config = config_loader
         self._module_cache: dict[str, Any] = {}
 
-    def extract_all(self) -> tuple[dict, dict, dict[str, str]]:
+    def extract_all(self) -> tuple[dict, dict[str, str]]:
         """Extract blocks from all toolboxes.
 
         Returns:
-            (extractedBlocks, blockConfig, blockImportPaths)
+            (extractedBlocks, blockImportPaths)
         """
         all_blocks = {}
-        block_config = {}
         block_import_paths: dict[str, str] = {}
 
         for toolbox_dir in self.config.discover_toolboxes():
@@ -199,24 +198,15 @@ class BlockExtractor:
                 print(f"  Warning: Failed to import {import_path}: {e}")
                 continue
 
-            # Extract each category
-            for category, block_list in config["categories"].items():
-                if category not in block_config:
-                    block_config[category] = []
+            for class_name in config["blocks"]:
+                try:
+                    cls = getattr(module, class_name)
+                    all_blocks[class_name] = self._extract_block(cls, config)
+                    block_import_paths[class_name] = import_path
+                    print(f"    Extracted {class_name}")
 
-                for block_def in block_list:
-                    class_name = block_def if isinstance(block_def, str) else block_def["class"]
-
-                    try:
-                        cls = getattr(module, class_name)
-                        block_data = self._extract_block(cls, config)
-                        all_blocks[class_name] = block_data
-                        block_config[category].append(class_name)
-                        block_import_paths[class_name] = import_path
-                        print(f"    Extracted {class_name}")
-
-                    except Exception as e:
-                        print(f"    Warning: Failed to extract {class_name}: {e}")
+                except Exception as e:
+                    print(f"    Warning: Failed to extract {class_name}: {e}")
 
             # Extract extra docstrings (Subsystem, Interface)
             for class_name in config.get("extraDocstrings", []):
@@ -225,18 +215,19 @@ class BlockExtractor:
                     if cls and cls.__doc__:
                         all_blocks[class_name] = {
                             "blockClass": class_name,
+                            "module": cls.__module__,
                             "description": extract_first_line(cls.__doc__),
                             "docstringHtml": rst_to_html(cls.__doc__),
                             "params": {},
                             "inputs": [],
                             "outputs": [],
-                            "icon": block_icon(cls)
+                            "icon": class_icon(cls)
                         }
                         print(f"    Extracted {class_name} (docstring only)")
                 except Exception as e:
                     print(f"    Warning: Failed to extract docstring for {class_name}: {e}")
 
-        return all_blocks, block_config, block_import_paths
+        return all_blocks, block_import_paths
 
     def _extract_block(self, cls, config: dict) -> dict:
         """Extract metadata from a single block class with the canonical
@@ -244,6 +235,7 @@ class BlockExtractor:
         block = extract_block(cls)
         return {
             "blockClass": block["className"],
+            "module": block["module"],
             "description": block["description"],
             "docstringHtml": block["docstringHtml"],
             "params": {
@@ -253,9 +245,9 @@ class BlockExtractor:
             "inputs": block["inputs"],
             "outputs": block["outputs"],
             "icon": block["icon"],
-            #only for blocks with carrier ports or parameter dependent ports,
-            #the file stays as it was otherwise
-            **{key: block[key] for key in ("inputBuses", "outputBuses", "portParameters") if block[key]},
+            #only for blocks with carrier ports, parameter dependent ports or
+            #internal events, the file stays as it was otherwise
+            **{key: block[key] for key in ("inputBuses", "outputBuses", "portParameters", "hasEvents") if block[key]},
         }
 
     def _import_module(self, import_path: str) -> Any:
@@ -320,7 +312,7 @@ class EventExtractor:
             for event_name in config["events"]:
                 try:
                     cls = getattr(module, event_name)
-                    event_data = self._extract_event(cls)
+                    event_data = self._extract_event(cls, import_path)
                     all_events.append(event_data)
                     event_import_paths[event_name] = import_path
                     print(f"    Extracted {event_name}")
@@ -329,7 +321,7 @@ class EventExtractor:
 
         return all_events, event_import_paths
 
-    def _extract_event(self, cls) -> dict:
+    def _extract_event(self, cls, import_path: str) -> dict:
         """Extract metadata from a single event class with the canonical
         `extract_event`, mapped to the schema of the generated events file."""
         event = extract_event(cls)
@@ -337,9 +329,12 @@ class EventExtractor:
             "type": f"pathsim.events.{event['className']}",
             "name": event["className"],
             "eventClass": event["className"],
+            "module": event["module"],
+            "importPath": import_path,
             "description": event["description"],
             "docstringHtml": event["docstringHtml"],
             "params": event["params"],
+            "icon": event["icon"],
         }
 
 # =============================================================================
@@ -606,7 +601,7 @@ class TypeScriptGenerator:
     def __init__(self, output_dir: Path):
         self.output_dir = output_dir
 
-    def write_blocks(self, blocks: dict, config: dict, import_paths: dict[str, str] | None = None) -> None:
+    def write_blocks(self, blocks: dict, import_paths: dict[str, str]) -> None:
         """Write blocks.ts file."""
         lines = [
             "// Auto-generated by scripts/extract.py - DO NOT EDIT",
@@ -625,6 +620,7 @@ class TypeScriptGenerator:
             "",
             "export interface ExtractedBlock {",
             "  blockClass: string;",
+            "  module: string;          // Python module that defines the class, `cls.__module__`",
             "  description: string;",
             "  docstringHtml: string;",
             "  params: Record<string, ExtractedParam>;",
@@ -634,6 +630,7 @@ class TypeScriptGenerator:
             "  inputBuses?: Record<string, BusStructure>;  // signals of the ports that are carriers, by name",
             "  outputBuses?: Record<string, BusStructure>;",
             "  portParameters?: string[]; // parameters the ports depend on, the ports above are those of the defaults",
+            "  hasEvents?: boolean;      // an instance with the default parameters has internal events",
             "}",
             "",
             "export const extractedBlocks: Record<string, ExtractedBlock> = ",
@@ -642,20 +639,12 @@ class TypeScriptGenerator:
         lines.append(json.dumps(blocks, indent=2, ensure_ascii=False) + ";")
         lines.append("")
 
-        lines.append("export const blockConfig: Record<string, string[]> = {")
-        for category, block_names in config.items():
-            names_str = ", ".join(f'"{name}"' for name in block_names)
-            lines.append(f"  {category}: [{names_str}],")
+        # Import paths of the offered blocks (block name -> Python import path)
+        lines.append("export const blockImportPaths: Record<string, string> = {")
+        for block_name, path in sorted(import_paths.items()):
+            lines.append(f'  "{block_name}": "{path}",')
         lines.append("};")
         lines.append("")
-
-        # Import paths map (block name -> Python import path)
-        if import_paths:
-            lines.append("export const blockImportPaths: Record<string, string> = {")
-            for block_name, path in sorted(import_paths.items()):
-                lines.append(f'  "{block_name}": "{path}",')
-            lines.append("};")
-            lines.append("")
 
         output_path = self.output_dir / "nodes" / "generated" / "blocks.ts"
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -668,9 +657,9 @@ class TypeScriptGenerator:
             "// Auto-generated by scripts/extract.py - DO NOT EDIT",
             "// Re-run 'npm run extract' to update",
             "",
-            "import type { EventTypeDefinition } from '../types';",
+            "import type { ExtractedEvent } from '../types';",
             "",
-            "export const extractedEvents: EventTypeDefinition[] = ",
+            "export const extractedEvents: ExtractedEvent[] = ",
         ]
 
         lines.append(json.dumps(events, indent=2, ensure_ascii=False) + ";")
@@ -848,9 +837,9 @@ Examples:
 
     if extract_all or args.blocks or args.registry:
         print("\nExtracting blocks...")
-        blocks, block_config, block_import_paths = BlockExtractor(config).extract_all()
+        blocks, block_import_paths = BlockExtractor(config).extract_all()
         if extract_all or args.blocks:
-            generator.write_blocks(blocks, block_config, block_import_paths)
+            generator.write_blocks(blocks, block_import_paths)
         print(f"  Total: {len(blocks)} blocks")
 
     if extract_all or args.events or args.registry:

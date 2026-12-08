@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { NodeTypeDefinition } from '$lib/nodes/types';
-	import { getShapeCssClass, isSubsystem } from '$lib/nodes/shapes';
+	import { getShapeCssClass, isSubsystem, isInterface } from '$lib/nodes/shapes';
 	import { busBlockDimensions, calculateNodeDimensions, getPortPositionCalc } from '$lib/constants/dimensions';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import BusWedge from '$lib/components/nodes/BusWedge.svelte';
@@ -10,9 +10,11 @@
 		node: NodeTypeDefinition;
 		/** Draw the block as in icon mode, if the block has an icon */
 		showIcon?: boolean;
+		/** Width of a block with a short name, a longer name is cut off */
+		compact?: boolean;
 	}
 
-	let { node, showIcon = false }: Props = $props();
+	let { node, showIcon = false, compact = false }: Props = $props();
 
 	const withIcon = $derived(showIcon && !!node.icon);
 
@@ -20,13 +22,13 @@
 	const outputCount = $derived(node.ports?.outputs?.length ?? 0);
 
 	const shapeClass = $derived(getShapeCssClass(node));
-	const isSubsystemType = $derived(isSubsystem(node) || node.category === 'Subsystem');
+	const isSubsystemType = $derived(isSubsystem(node) || isInterface(node));
 	// Bus blocks are drawn as their wedge symbol, at canvas size
 	const isBus = $derived(node.type === NODE_TYPES.BUS_CREATOR || node.type === NODE_TYPES.BUS_SELECTOR);
 	const dimensions = $derived(
 		isBus
 			? busBlockDimensions(inputCount, outputCount, 0)
-			: calculateNodeDimensions(node.name, inputCount, outputCount, 0, 0, undefined, null, withIcon)
+			: calculateNodeDimensions(compact ? '' : node.name, inputCount, outputCount, 0, 0, undefined, null, withIcon)
 	);
 </script>
 
@@ -129,6 +131,7 @@
 	}
 
 	.cbp-name {
+		max-width: 100%;
 		font-size: 10px;
 		color: var(--text-muted);
 		white-space: nowrap;

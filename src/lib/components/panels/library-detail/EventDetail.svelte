@@ -35,7 +35,7 @@
 			{/if}
 		</div>
 		<div class="detail-preview">
-			<EventPreview {event} />
+			<EventPreview {event} showIcon />
 		</div>
 	</div>
 

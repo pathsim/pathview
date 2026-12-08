@@ -13,7 +13,6 @@
 import { get } from 'svelte/store';
 import { toolboxes } from './store';
 import { performInstall, discoverToolbox, commitToolbox } from './register';
-import { getCatalogEntry } from './catalog';
 import type { ToolboxConfig, ToolboxSource } from './types';
 
 export interface InstallSpec {
@@ -64,11 +63,7 @@ export async function installAndRegisterToolbox(spec: InstallSpec): Promise<Tool
 			)
 		};
 
-		const catalog = getCatalogEntry(spec.id);
-		commitToolbox(config, discovered, {
-			defaultCategory: catalog?.defaultCategory,
-			categoryByClass: catalog?.categoryByClass
-		});
+		commitToolbox(config, discovered);
 
 		return config;
 	})();

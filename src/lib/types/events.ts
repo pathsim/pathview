@@ -4,9 +4,6 @@
 
 import type { Position } from './common';
 
-/** Event type category */
-export type EventCategory = 'Events';
-
 /** Parameter type for events (subset of node params + callable) */
 export type EventParamType = 'number' | 'string' | 'callable' | 'array';
 
@@ -23,6 +20,10 @@ export interface EventParamDefinition {
 export interface EventTypeDefinition {
 	type: string; // Unique type ID: 'pathsim.events.ZeroCrossing'
 	name: string; // Display name: 'ZeroCrossing'
+	/** Top level of the event library: the Python package ('pathsim' or a toolbox name) */
+	package: string;
+	/** Module or subpackage of the package that defines the event ('zerocrossing'), '' at the package root */
+	module: string;
 	description: string;
 
 	// Parameter definitions
@@ -33,7 +34,17 @@ export interface EventTypeDefinition {
 
 	// Pre-converted HTML docstring (for documentation display)
 	docstringHtml?: string;
+
+	// SVG icon from the event class, `Event.icon()` in pathsim and toolboxes
+	icon?: string;
 }
+
+/** Event type as extracted at build time: the defining module (`cls.__module__`) and the import path of its package instead of the place in the library */
+export type ExtractedEvent = Omit<EventTypeDefinition, 'package' | 'module' | 'icon'> & {
+	module: string;
+	importPath: string;
+	icon: string | null;
+};
 
 /** Event instance (runtime - like Python object) */
 export interface EventInstance {

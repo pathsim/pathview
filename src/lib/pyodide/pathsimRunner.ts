@@ -3,13 +3,13 @@
  * Converts graph state to Python code and runs simulations
  */
 
-import type { NodeInstance, Connection, SimulationSettings } from '$lib/nodes/types';
+import type { NodeInstance, NodeTypeDefinition, Connection, SimulationSettings } from '$lib/nodes/types';
 import { DEFAULT_SIMULATION_SETTINGS } from '$lib/nodes/types';
 import type { EventInstance } from '$lib/events/types';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { eventRegistry } from '$lib/events/registry';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
-import { BLOCK_CATEGORY_ORDER } from '$lib/constants/python';
+import { buildLibrary } from '$lib/library/tree';
 import { isSubsystem, isInterface } from '$lib/nodes/shapes';
 import { ENGINE_MODULE } from '$lib/constants/engine';
 import { generateEngineSetup } from './engineCodegen';
@@ -334,25 +334,29 @@ function generateSubsystemCode(
 }
 
 /**
- * Group nodes by category
+ * Group nodes by their place in the block library ('pathsim.sources', or the
+ * package for a block without a group), in the order of the library
  */
-function groupNodesByCategory(
+function groupNodesByLibrary(
 	nodes: NodeInstance[]
-): Map<string, { node: NodeInstance; typeDef: ReturnType<typeof nodeRegistry.get> }[]> {
-	const groups = new Map<string, { node: NodeInstance; typeDef: ReturnType<typeof nodeRegistry.get> }[]>();
+): [string, { node: NodeInstance; typeDef: NodeTypeDefinition }[]][] {
+	const places = new Map<string, string>();
+	for (const pkg of buildLibrary(nodeRegistry.getAll())) {
+		for (const def of pkg.items) places.set(def.type, pkg.name);
+		for (const group of pkg.groups) {
+			for (const def of group.items) places.set(def.type, `${pkg.name}.${group.name}`);
+		}
+	}
+	const order = Array.from(new Set(places.values()));
 
+	const groups = new Map<string, { node: NodeInstance; typeDef: NodeTypeDefinition }[]>();
 	for (const node of nodes) {
 		const typeDef = nodeRegistry.get(node.type);
 		if (!typeDef) continue;
-
-		const category = typeDef.category || 'Other';
-		if (!groups.has(category)) {
-			groups.set(category, []);
-		}
-		groups.get(category)!.push({ node, typeDef });
+		const place = places.get(node.type)!;
+		groups.set(place, [...(groups.get(place) ?? []), { node, typeDef }]);
 	}
-
-	return groups;
+	return Array.from(groups).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
 }
 
 /**
@@ -626,7 +630,7 @@ function generateFormattedPythonCode(
 		lines.push('');
 	}
 
-	// Blocks section - grouped by category
+	// Blocks section - grouped by their place in the block library
 	lines.push(divider);
 	lines.push('# BLOCKS');
 	lines.push(divider);
@@ -647,15 +651,9 @@ function generateFormattedPythonCode(
 	// Then generate regular blocks (excluding subsystems and interfaces)
 	// Group only root-level, non-subsystem, non-interface nodes
 	const regularRootNodes = rootNodes.filter((n) => !isSubsystem(n) && !isInterface(n));
-	const regularBlocksByCategory = groupNodesByCategory(regularRootNodes);
-
-	for (const category of BLOCK_CATEGORY_ORDER) {
-		if (category === 'Subsystem') continue; // Already handled above
-		const group = regularBlocksByCategory.get(category);
-		if (!group || group.length === 0) continue;
-
+	for (const [place, group] of groupNodesByLibrary(regularRootNodes)) {
 		lines.push('');
-		lines.push(`# ${category}`);
+		lines.push(`# ${place}`);
 
 		for (const { node, typeDef } of group) {
 			// Generate variable name
@@ -668,42 +666,15 @@ function generateFormattedPythonCode(
 			nodeIndex++;
 
 			// Get valid param names from type definition
-			const validParamNames = new Set(typeDef!.params.map((p) => p.name));
+			const validParamNames = new Set(typeDef.params.map((p) => p.name));
 
 			// Generate parameter string (multi-line for readability)
 			const params = generateBlockParams(node.params, validParamNames, true);
 
 			if (params) {
-				lines.push(`${varName} = ${typeDef!.blockClass}(${params})`);
+				lines.push(`${varName} = ${typeDef.blockClass}(${params})`);
 			} else {
-				lines.push(`${varName} = ${typeDef!.blockClass}()`);
-			}
-		}
-	}
-
-	// Handle any remaining categories (excluding Subsystem)
-	for (const [category, group] of regularBlocksByCategory) {
-		if (BLOCK_CATEGORY_ORDER.includes(category)) continue;
-
-		lines.push('');
-		lines.push(`# ${category}`);
-
-		for (const { node, typeDef } of group) {
-			let varName = sanitizeName(node.name);
-			if (!varName || varNames.includes(varName)) {
-				varName = `block_${nodeIndex}`;
-			}
-			varNames.push(varName);
-			nodeVars.set(node.id, varName);
-			nodeIndex++;
-
-			const validParamNames = new Set(typeDef!.params.map((p) => p.name));
-			const params = generateBlockParams(node.params, validParamNames, true);
-
-			if (params) {
-				lines.push(`${varName} = ${typeDef!.blockClass}(${params})`);
-			} else {
-				lines.push(`${varName} = ${typeDef!.blockClass}()`);
+				lines.push(`${varName} = ${typeDef.blockClass}()`);
 			}
 		}
 	}

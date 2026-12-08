@@ -4,7 +4,7 @@
   "title": "PathSim Blocks Configuration",
   "description": "Configuration for block extraction from a PathSim toolbox",
   "type": "object",
-  "required": ["toolbox", "importPath", "categories"],
+  "required": ["toolbox", "importPath", "blocks"],
   "properties": {
     "$schema": {
       "type": "string",
@@ -18,15 +18,12 @@
       "type": "string",
       "description": "Python import path for the blocks module (e.g., 'pathsim.blocks')"
     },
-    "categories": {
-      "type": "object",
-      "description": "Block categories mapping to lists of class names",
-      "additionalProperties": {
-        "type": "array",
-        "items": {
-          "type": "string",
-          "description": "Python class name of the block"
-        }
+    "blocks": {
+      "type": "array",
+      "description": "Class names of the blocks offered in the library, grouped there by the module that defines them",
+      "items": {
+        "type": "string",
+        "description": "Python class name of the block"
       }
     },
     "extraDocstrings": {

@@ -7,6 +7,7 @@
  */
 
 import { defineNode, portsFromLabels } from '$lib/nodes/defineNode';
+import { libraryModule } from '$lib/library/tree';
 import { nodeRegistry } from '$lib/nodes/registry';
 import type { NodeShape, ParamType } from '$lib/nodes/types';
 import { eventRegistry } from '$lib/events/registry';
@@ -62,12 +63,7 @@ function asShape(value: string | undefined): NodeShape | undefined {
 }
 
 /** Build a node definition from one introspected block + the user's selection. */
-function buildBlockDefinition(
-	block: IntrospectedBlock,
-	selection: BlockSelection,
-	fallbackCategory: string,
-	importPath: string
-) {
+function buildBlockDefinition(block: IntrospectedBlock, selection: BlockSelection, config: ToolboxConfig) {
 	const inputs = portsFromLabels(block.inputs, block.portParameters);
 	const outputs = portsFromLabels(block.outputs, block.portParameters);
 
@@ -82,9 +78,10 @@ function buildBlockDefinition(
 
 	const definition = defineNode({
 		name: selection.override?.name ?? block.className,
-		category: selection.override?.category ?? fallbackCategory,
+		package: config.displayName,
+		module: libraryModule(block.module, config.importPath),
 		blockClass: block.className,
-		importPath,
+		importPath: config.importPath,
 		description: block.description,
 		inputs: inputs.names,
 		outputs: outputs.names,
@@ -96,6 +93,7 @@ function buildBlockDefinition(
 		portParameters: block.portParameters,
 		shape: asShape(selection.override?.shape),
 		syncPorts: selection.override?.syncPorts || undefined,
+		hasEvents: block.hasEvents,
 		params
 	});
 
@@ -109,7 +107,12 @@ function buildBlockDefinition(
 	return definition;
 }
 
-function buildEventDefinition(event: IntrospectedEvent, selection: EventSelection, importPath: string): EventTypeDefinition {
+function buildEventDefinition(
+	event: IntrospectedEvent,
+	selection: EventSelection,
+	config: ToolboxConfig,
+	importPath: string
+): EventTypeDefinition {
 	const params: EventParamDefinition[] = event.params.map((p) => ({
 		name: p.name,
 		type: asEventParamType(p.type),
@@ -119,12 +122,17 @@ function buildEventDefinition(event: IntrospectedEvent, selection: EventSelectio
 	const def: EventTypeDefinition = {
 		type: `${importPath}.${event.className}`,
 		name: selection.override?.name ?? event.className,
+		package: config.displayName,
+		module: libraryModule(event.module, importPath),
 		description: event.description,
 		params,
 		eventClass: event.className
 	};
 	if (event.docstringHtml) {
 		def.docstringHtml = event.docstringHtml;
+	}
+	if (event.icon) {
+		def.icon = event.icon;
 	}
 	return def;
 }
@@ -189,20 +197,10 @@ export async function discoverToolbox(config: {
 /**
  * Register the user's selected blocks/events under the toolbox source id.
  * Replaces any previous registration for the same toolbox id.
- *
- * `defaultCategory` and `categoryByClass` both come from the catalog and
- * provide fallbacks when the user hasn't set an explicit override.
- * Resolution order: user override → categoryByClass → defaultCategory →
- * toolbox display name.
  */
 export function registerToolbox(
 	config: ToolboxConfig,
-	options: {
-		blocks: IntrospectedBlock[];
-		events: IntrospectedEvent[];
-		defaultCategory?: string;
-		categoryByClass?: Record<string, string>;
-	}
+	options: { blocks: IntrospectedBlock[]; events: IntrospectedEvent[] }
 ): void {
 	// Clear any prior registrations for this id.
 	nodeRegistry.unregisterSource(config.id);
@@ -215,11 +213,7 @@ export function registerToolbox(
 		if (!sel.enabled) continue;
 		const block = blocksByClass.get(sel.className);
 		if (!block || block.error) continue;
-		const fallbackCategory =
-			options.categoryByClass?.[sel.className] ??
-			options.defaultCategory ??
-			config.displayName;
-		const def = buildBlockDefinition(block, sel, fallbackCategory, config.importPath);
+		const def = buildBlockDefinition(block, sel, config);
 		nodeRegistry.register(def, config.id);
 	}
 
@@ -228,7 +222,7 @@ export function registerToolbox(
 		const event = eventsByClass.get(sel.className);
 		if (!event) continue;
 		const importPath = config.eventsImportPath ?? config.importPath;
-		const def = buildEventDefinition(event, sel, importPath);
+		const def = buildEventDefinition(event, sel, config, importPath);
 		eventRegistry.register(def, config.id);
 	}
 }
@@ -241,15 +235,9 @@ export function registerToolbox(
  */
 export function commitToolbox(
 	config: ToolboxConfig,
-	discovered: { blocks: IntrospectedBlock[]; events: IntrospectedEvent[] },
-	hints: { defaultCategory?: string; categoryByClass?: Record<string, string> } = {}
+	discovered: { blocks: IntrospectedBlock[]; events: IntrospectedEvent[] }
 ): void {
-	registerToolbox(config, {
-		blocks: discovered.blocks,
-		events: discovered.events,
-		defaultCategory: hints.defaultCategory,
-		categoryByClass: hints.categoryByClass
-	});
+	registerToolbox(config, discovered);
 	upsertToolbox(config);
 }
 
