@@ -43,6 +43,11 @@ def test_plain_ports():
     assert block["outputBuses"] == {}
 
 
+def test_module():
+    """The library groups blocks by the module that defines them."""
+    assert extract_block(Heater)["module"] == __name__
+
+
 # ports that depend on parameters ======================================================
 
 class _ClassOrInstance:

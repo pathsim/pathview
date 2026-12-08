@@ -312,6 +312,7 @@ def extract_block(cls):
             })
         return {
             "className": cls.__name__,
+            "module": cls.__module__,
             "description": first_line(rst),
             "docstringHtml": rst_to_html(rst),
             **ports,
@@ -323,6 +324,7 @@ def extract_block(cls):
     # Fallback: signature introspection + class attribute port labels
     return {
         "className": cls.__name__,
+        "module": cls.__module__,
         "description": first_line(raw_doc),
         "docstringHtml": rst_to_html(raw_doc),
         **process_ports(getattr(cls, "input_port_labels", None), getattr(cls, "output_port_labels", None)),

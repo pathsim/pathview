@@ -225,6 +225,7 @@ class BlockExtractor:
                     if cls and cls.__doc__:
                         all_blocks[class_name] = {
                             "blockClass": class_name,
+                            "module": cls.__module__,
                             "description": extract_first_line(cls.__doc__),
                             "docstringHtml": rst_to_html(cls.__doc__),
                             "params": {},
@@ -244,6 +245,7 @@ class BlockExtractor:
         block = extract_block(cls)
         return {
             "blockClass": block["className"],
+            "module": block["module"],
             "description": block["description"],
             "docstringHtml": block["docstringHtml"],
             "params": {
@@ -625,6 +627,7 @@ class TypeScriptGenerator:
             "",
             "export interface ExtractedBlock {",
             "  blockClass: string;",
+            "  module: string;          // Python module that defines the class, `cls.__module__`",
             "  description: string;",
             "  docstringHtml: string;",
             "  params: Record<string, ExtractedParam>;",
