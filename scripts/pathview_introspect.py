@@ -14,45 +14,9 @@ import inspect
 import json
 import re
 
-# --- Optional docutils for RST->HTML --------------------------------------
-
-_publish_parts = None
-_docutils_checked = False
-
-
-def rst_to_html(rst):
-    """Convert an RST docstring to HTML using docutils when available.
-
-    Returns "" if docutils isn't installed or conversion fails. Build-time
-    bundles docutils via requirements-build.txt; runtime falls back gracefully.
-    """
-    global _publish_parts, _docutils_checked
-    if not rst:
-        return ""
-    if not _docutils_checked:
-        _docutils_checked = True
-        try:
-            from docutils.core import publish_parts  # type: ignore
-            _publish_parts = publish_parts
-        except Exception:
-            _publish_parts = None
-    if _publish_parts is None:
-        return ""
-    try:
-        cleaned = inspect.cleandoc(rst)
-        parts = _publish_parts(
-            cleaned,
-            writer_name="html",
-            settings_overrides={
-                "report_level": 5,
-                "halt_level": 5,
-                "initial_header_level": 3,
-                "math_output": "MathJax",
-            },
-        )
-        return parts.get("body") or ""
-    except Exception:
-        return ""
+# RST->HTML of docstrings, shared with the PathSim documentation (docstring_html.py).
+# python.ts registers that file as the module docstring_html before inlining this one.
+from docstring_html import rst_to_html
 
 
 def first_line(docstring):
