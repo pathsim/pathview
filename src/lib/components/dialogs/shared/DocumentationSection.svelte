@@ -191,6 +191,7 @@
 	}
 
 	.docs-content {
+		container: docs / inline-size;
 		margin-top: var(--space-md);
 		font-size: var(--font-base);
 		line-height: 1.6;
@@ -299,9 +300,32 @@
 	}
 
 	/* Parameter lists (definition lists restructured by formatParameterLists):
-	 * the name and the type on one line, the description below it */
+	 * a panel with one row per entry, the name and the type left of the
+	 * description, stacked when the documentation is narrow */
 	.docs-content :global(.param-list) {
+		display: grid;
+		grid-template-columns: max-content 1fr;
 		margin: 0 0 var(--space-sm) 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--surface);
+		overflow: hidden;
+	}
+
+	.docs-content :global(.param-list dt),
+	.docs-content :global(.param-list dd) {
+		margin: 0;
+		padding: var(--space-xs) var(--space-sm);
+		border-top: 1px solid var(--border);
+	}
+
+	.docs-content :global(.param-list dt:first-of-type),
+	.docs-content :global(.param-list dt:first-of-type + dd) {
+		border-top: none;
+	}
+
+	.docs-content :global(.param-list dd) {
+		border-left: 1px solid var(--border);
 	}
 
 	.docs-content :global(.param-list dt) {
@@ -309,19 +333,13 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		column-gap: var(--space-sm);
-		margin-top: var(--space-sm);
 		font-family: var(--font-mono);
 		font-size: var(--font-sm);
-	}
-
-	.docs-content :global(.param-list dt:first-child) {
-		margin-top: 0;
 	}
 
 	.docs-content :global(.param-name) {
 		font-weight: 500;
 		color: var(--node-color, var(--accent));
-		overflow-wrap: anywhere;
 	}
 
 	.docs-content :global(.param-type) {
@@ -329,8 +347,27 @@
 		white-space: nowrap;
 	}
 
-	.docs-content :global(.param-list dd) {
-		margin: 0 0 0 var(--space-md);
+	.docs-content :global(.param-list dd > :last-child) {
+		margin-bottom: 0;
+	}
+
+	@container docs (max-width: 420px) {
+		.docs-content :global(.param-list) {
+			grid-template-columns: 1fr;
+		}
+
+		.docs-content :global(.param-name) {
+			overflow-wrap: anywhere;
+		}
+
+		.docs-content :global(.param-list dd) {
+			border-left: none;
+		}
+
+		.docs-content :global(.param-list dt + dd) {
+			border-top: none;
+			padding-top: 0;
+		}
 	}
 
 	/* RST sections */
