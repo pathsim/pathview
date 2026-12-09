@@ -14,8 +14,19 @@
  *     the model's code context.
  */
 
+import DOCSTRING_HTML_PY from '../../../scripts/docstring_html.py?raw';
 import INTROSPECT_PY from '../../../scripts/pathview_introspect.py?raw';
 import INSTALL_PY from '../../../scripts/pathview_install.py?raw';
+
+/** Registers scripts/docstring_html.py as the module that pathview_introspect.py imports. */
+const DOCSTRING_HTML_MODULE = `
+import sys as _pv_sys
+import types as _pv_types
+
+_pv_docstring_html = _pv_types.ModuleType("docstring_html")
+exec(${JSON.stringify(DOCSTRING_HTML_PY)}, _pv_docstring_html.__dict__)
+_pv_sys.modules["docstring_html"] = _pv_docstring_html
+`;
 
 const RUNTIME_GLUE = `
 import sys as _pv_sys
@@ -159,7 +170,7 @@ def _pv_module_version(import_path):
 _pv_helpers_loaded = True
 `;
 
-export const TOOLBOX_PYTHON_HELPERS = INTROSPECT_PY + INSTALL_PY + RUNTIME_GLUE;
+export const TOOLBOX_PYTHON_HELPERS = DOCSTRING_HTML_MODULE + INTROSPECT_PY + INSTALL_PY + RUNTIME_GLUE;
 
 /** Sentinel expression used to check whether helpers are already loaded in the REPL. */
 export const TOOLBOX_HELPERS_SENTINEL = `'_pv_helpers_loaded' in dir()`;

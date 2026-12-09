@@ -10,7 +10,7 @@ import { BUS_MODULE, NODE_TYPES, PATHSIM_PACKAGE } from '$lib/constants/nodeType
 
 /** Note shared by both bus blocks, in the HTML structure docutils produces for pathsim docstrings */
 const BUS_NOTE = `<div class="section" id="note">
-<h3>Note</h3>
+<h4>Note</h4>
 <p>Bus blocks exist only in the editor. Before code generation they are removed: every signal
 picked by a Bus Selector is wired directly from its source, and a subsystem port that carries
 a bus becomes one port per signal. A bus can only be connected to a Bus Creator, a Bus Selector
@@ -66,7 +66,7 @@ BusSelectorDefinition.docstring = `<p>Picks signals out of a bus by name, one ou
 for example <cite>inner.b</cite>. When a signal is renamed at its Bus Creator, the picked paths
 follow the new name.</p>
 ${BUS_NOTE}<div class="section" id="parameters">
-<h3>Parameters</h3>
+<h4>Parameters</h4>
 <dl class="docutils">
 <dt>signals <span class="classifier-delimiter">:</span> <span class="classifier">list[str]</span></dt>
 <dd>signal paths picked from the bus, one output each</dd>

@@ -1,10 +1,10 @@
 /**
  * Docstring renderer - processes HTML from docutils and renders math with KaTeX
- * Also transforms definition lists to tables and applies CodeMirror to code blocks.
+ * and code blocks with CodeMirror.
  *
- * The RST is converted to HTML by Python's docutils in the Pyodide worker.
- * This module applies KaTeX to math elements, transforms definition lists to
- * parameter tables, and optionally renders code blocks with CodeMirror.
+ * The RST is converted to HTML by docstring_html.py (at build time, or in the
+ * Pyodide worker for installed toolboxes). The parameter lists are restructured
+ * by $lib/utils/docstringHtml.
  */
 
 import { loadKatex } from './katexLoader';
@@ -71,96 +71,6 @@ export async function renderDocstring(html: string): Promise<string> {
 	}
 
 	return temp.innerHTML;
-}
-
-/**
- * Transform docutils definition lists (<dl class="docutils">) to styled parameter tables.
- * This makes Parameters, Returns, Attributes sections look much better.
- */
-export function transformDefinitionListsToTables(container: HTMLElement): void {
-	const dlElements = container.querySelectorAll('dl.docutils');
-
-	for (const dl of dlElements) {
-		// Skip if already transformed
-		if (dl.classList.contains('table-transformed')) continue;
-
-		// Create wrapper for panel styling
-		const wrapper = document.createElement('div');
-		wrapper.className = 'param-table-wrapper';
-
-		const table = document.createElement('table');
-		table.className = 'param-table';
-
-		// Add header row
-		const thead = document.createElement('thead');
-		const headerRow = document.createElement('tr');
-		['Name', 'Type', 'Description'].forEach(text => {
-			const th = document.createElement('th');
-			th.textContent = text;
-			headerRow.appendChild(th);
-		});
-		thead.appendChild(headerRow);
-		table.appendChild(thead);
-
-		const tbody = document.createElement('tbody');
-
-		// Get all dt/dd pairs
-		const dts = dl.querySelectorAll(':scope > dt');
-
-		for (const dt of dts) {
-			const row = document.createElement('tr');
-
-			// Extract name (text before classifier-delimiter)
-			const nameCell = document.createElement('td');
-			nameCell.className = 'param-name';
-			const nameCode = document.createElement('code');
-
-			// Get the name - it's the first text node or text before classifier-delimiter
-			let name = '';
-			for (const node of dt.childNodes) {
-				if (node.nodeType === Node.TEXT_NODE) {
-					name = node.textContent?.trim() || '';
-					if (name) break;
-				} else if (node.nodeType === Node.ELEMENT_NODE) {
-					const el = node as Element;
-					if (el.classList.contains('classifier-delimiter')) break;
-					name = el.textContent?.trim() || '';
-					if (name) break;
-				}
-			}
-			nameCode.textContent = name;
-			nameCell.appendChild(nameCode);
-			row.appendChild(nameCell);
-
-			// Extract type from classifier span
-			const typeCell = document.createElement('td');
-			typeCell.className = 'param-type';
-			const classifier = dt.querySelector('.classifier');
-			if (classifier) {
-				const typeCode = document.createElement('code');
-				typeCode.textContent = classifier.textContent || '';
-				typeCell.appendChild(typeCode);
-			}
-			row.appendChild(typeCell);
-
-			// Get description from following dd
-			const descCell = document.createElement('td');
-			descCell.className = 'param-desc';
-			const dd = dt.nextElementSibling;
-			if (dd && dd.tagName === 'DD') {
-				descCell.innerHTML = dd.innerHTML;
-			}
-			row.appendChild(descCell);
-
-			tbody.appendChild(row);
-		}
-
-		table.appendChild(tbody);
-		wrapper.appendChild(table);
-
-		// Replace dl with wrapped table
-		dl.parentNode?.replaceChild(wrapper, dl);
-	}
 }
 
 /**

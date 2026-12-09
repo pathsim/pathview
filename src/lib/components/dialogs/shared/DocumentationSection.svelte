@@ -3,12 +3,12 @@
 	import { onDestroy, untrack } from 'svelte';
 	import {
 		renderDocstring,
-		transformDefinitionListsToTables,
 		renderCodeBlocks,
 		updateCodeBlockTheme,
 		cleanupCodeBlocks,
 		getKatexCssUrl
 	} from '$lib/utils/rstRenderer';
+	import { formatParameterLists } from '$lib/utils/docstringHtml';
 	import { themeStore } from '$lib/stores/theme';
 	import Icon from '$lib/components/icons/Icon.svelte';
 
@@ -68,7 +68,7 @@
 			// Use tick-like delay to ensure DOM is updated
 			requestAnimationFrame(async () => {
 				if (!container) return;
-				transformDefinitionListsToTables(container);
+				formatParameterLists(container);
 				await renderCodeBlocks(container);
 			});
 		}
@@ -167,7 +167,7 @@
 		background: none;
 		border: none;
 		padding: 0;
-		font-size: 10px;
+		font-size: var(--font-sm);
 		font-weight: 600;
 		color: var(--text-muted);
 		text-transform: uppercase;
@@ -191,8 +191,9 @@
 	}
 
 	.docs-content {
+		container: docs / inline-size;
 		margin-top: var(--space-md);
-		font-size: 11px;
+		font-size: var(--font-base);
 		line-height: 1.6;
 		color: var(--text-muted);
 	}
@@ -222,7 +223,7 @@
 	}
 
 	.docs-content :global(h4) {
-		font-size: 11px;
+		font-size: var(--font-base);
 		text-transform: uppercase;
 		letter-spacing: 0.5px;
 	}
@@ -240,12 +241,6 @@
 		border-radius: 0;
 	}
 
-	/* Param-table cells already have their own monospace styling — keep accent off */
-	.docs-content :global(.param-name code),
-	.docs-content :global(.param-type code) {
-		color: inherit;
-	}
-
 	/* Code block wrapper with header */
 	.docs-content :global(.code-block-wrapper) {
 		margin: 0.75em 0;
@@ -260,20 +255,20 @@
 	}
 
 	.docs-content :global(.cm-container) {
-		font-size: 11px;
+		font-size: var(--font-base);
 		line-height: 1.4;
 	}
 
 	/* CodeMirror overrides for compact display */
 	.docs-content :global(.cm-editor) {
 		background: var(--surface);
-		font-size: 11px !important;
+		font-size: var(--font-base) !important;
 	}
 
 	.docs-content :global(.cm-scroller),
 	.docs-content :global(.cm-content),
 	.docs-content :global(.cm-line) {
-		font-size: 11px !important;
+		font-size: var(--font-base) !important;
 	}
 
 	/* Hide line numbers in docs code blocks */
@@ -291,7 +286,7 @@
 		margin: 0.75em 0;
 		overflow-x: auto;
 		font-family: var(--font-mono);
-		font-size: 10px;
+		font-size: var(--font-sm);
 		line-height: 1.5;
 	}
 
@@ -304,89 +299,75 @@
 		border: none;
 	}
 
-	/* Parameter tables (transformed from definition lists) */
-	.docs-content :global(.param-table-wrapper) {
-		margin: 0.75em 0;
-		overflow-x: auto;
-	}
-
-	.docs-content :global(.param-table) {
-		width: 100%;
-		border-collapse: separate;
-		border-spacing: 0;
-		font-size: 10px;
-		table-layout: auto;
-	}
-
-	/* Header styled like panel-header */
-	.docs-content :global(.param-table thead th) {
-		padding: var(--space-xs) var(--space-sm);
-		background: var(--surface-raised);
-		font-size: 9px;
-		font-weight: 600;
-		color: var(--text-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.5px;
-		text-align: left;
+	/* Parameter lists (definition lists restructured by formatParameterLists):
+	 * a panel with one row per entry, the name and the type left of the
+	 * description, stacked when the documentation is narrow */
+	.docs-content :global(.param-list) {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		margin: 0 0 var(--space-sm) 0;
 		border: 1px solid var(--border);
-		border-right: none;
-	}
-
-	.docs-content :global(.param-table thead th:last-child) {
-		border-right: 1px solid var(--border);
-		border-top-right-radius: var(--radius-md);
-	}
-
-	.docs-content :global(.param-table thead th:first-child) {
-		border-top-left-radius: var(--radius-md);
-	}
-
-	.docs-content :global(.param-table td) {
-		padding: var(--space-xs) var(--space-sm);
+		border-radius: var(--radius-md);
 		background: var(--surface);
-		vertical-align: top;
+		overflow: hidden;
+	}
+
+	.docs-content :global(.param-list dt),
+	.docs-content :global(.param-list dd) {
+		margin: 0;
+		padding: var(--space-xs) var(--space-sm);
+		border-top: 1px solid var(--border);
+	}
+
+	.docs-content :global(.param-list dt:first-of-type),
+	.docs-content :global(.param-list dt:first-of-type + dd) {
+		border-top: none;
+	}
+
+	.docs-content :global(.param-list dd) {
 		border-left: 1px solid var(--border);
-		border-bottom: 1px solid var(--border);
 	}
 
-	.docs-content :global(.param-table td:last-child) {
-		border-right: 1px solid var(--border);
-	}
-
-	/* Rounded corners on last row */
-	.docs-content :global(.param-table tbody tr:last-child td:first-child) {
-		border-bottom-left-radius: var(--radius-md);
-	}
-
-	.docs-content :global(.param-table tbody tr:last-child td:last-child) {
-		border-bottom-right-radius: var(--radius-md);
-	}
-
-	.docs-content :global(.param-table .param-name) {
-		white-space: nowrap;
-	}
-
-	.docs-content :global(.param-table .param-name code) {
+	.docs-content :global(.param-list dt) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		column-gap: var(--space-sm);
 		font-family: var(--font-mono);
-		font-size: 10px;
+		font-size: var(--font-sm);
+	}
+
+	.docs-content :global(.param-name) {
 		font-weight: 500;
 		color: var(--node-color, var(--accent));
 	}
 
-	.docs-content :global(.param-table .param-type) {
-		word-break: break-word;
+	.docs-content :global(.param-type) {
+		color: var(--text-muted);
+		white-space: nowrap;
 	}
 
-	.docs-content :global(.param-table .param-type code) {
-		font-family: var(--font-mono);
-		font-size: 10px;
-		color: var(--text-muted);
-		word-break: break-word;
+	.docs-content :global(.param-list dd > :last-child) {
+		margin-bottom: 0;
 	}
 
-	.docs-content :global(.param-table .param-desc) {
-		color: var(--text-muted);
-		line-height: 1.5;
+	@container docs (max-width: 420px) {
+		.docs-content :global(.param-list) {
+			grid-template-columns: 1fr;
+		}
+
+		.docs-content :global(.param-name) {
+			overflow-wrap: anywhere;
+		}
+
+		.docs-content :global(.param-list dd) {
+			border-left: none;
+		}
+
+		.docs-content :global(.param-list dt + dd) {
+			border-top: none;
+			padding-top: 0;
+		}
 	}
 
 	/* RST sections */
@@ -401,7 +382,7 @@
 	/* Section headers (h3, h4 inside .section) - match .section-title style */
 	.docs-content :global(.section h3),
 	.docs-content :global(.section h4) {
-		font-size: 10px;
+		font-size: var(--font-sm);
 		font-weight: 600;
 		text-transform: uppercase;
 		letter-spacing: 0.5px;
@@ -423,25 +404,6 @@
 
 	.docs-content :global(.katex-display) {
 		margin: 0.5em 0;
-	}
-
-	/* Generic definition lists (fallback if not transformed) */
-	.docs-content :global(dl:not(.docutils)) {
-		margin: 0.5em 0;
-	}
-
-	.docs-content :global(dl:not(.docutils) dt) {
-		font-family: var(--font-mono);
-		font-size: 10px;
-		color: var(--accent);
-		margin-top: 0.75em;
-		font-weight: 500;
-	}
-
-	.docs-content :global(dl:not(.docutils) dd) {
-		margin-left: var(--space-md);
-		color: var(--text-muted);
-		margin-top: var(--space-xs);
 	}
 
 	/* Field lists */
@@ -506,21 +468,21 @@
 	}
 
 	/* Tables */
-	.docs-content :global(table:not(.param-table)) {
+	.docs-content :global(table) {
 		width: 100%;
 		border-collapse: collapse;
 		margin: 0.75em 0;
-		font-size: 10px;
+		font-size: var(--font-sm);
 	}
 
-	.docs-content :global(table:not(.param-table) th),
-	.docs-content :global(table:not(.param-table) td) {
+	.docs-content :global(table th),
+	.docs-content :global(table td) {
 		padding: var(--space-xs) var(--space-sm);
 		border: 1px solid var(--border);
 		text-align: left;
 	}
 
-	.docs-content :global(table:not(.param-table) th) {
+	.docs-content :global(table th) {
 		background: var(--surface-raised);
 		font-weight: 600;
 		color: var(--text-muted);
