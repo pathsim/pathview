@@ -8,8 +8,18 @@
  */
 
 /**
- * Restructure the docutils definition lists (Parameters, Inputs, Outputs, ...)
- * into parameter lists. Each <dt> becomes the name, followed by the type if the
+ * Restructure the docutils lists of a rendered docstring into parameter lists,
+ * the definition lists (Parameters, Inputs, Outputs, ...) and the footnotes
+ * (References). Lists that were already restructured are skipped, so the
+ * function can run more than once.
+ */
+export function formatDocstring(container: HTMLElement): void {
+	formatDefinitionLists(container);
+	formatFootnotes(container);
+}
+
+/**
+ * Each <dt> of a definition list becomes the name, followed by the type if the
  * entry has one, and the <dd> stays the description below it:
  *
  *   <dl class="param-list">
@@ -17,10 +27,9 @@
  *     <dd>description</dd>
  *   </dl>
  *
- * The markup of the name and of the description is kept. Lists that were
- * already restructured are skipped, so the function can run more than once.
+ * The markup of the name and of the description is kept.
  */
-export function formatParameterLists(container: HTMLElement): void {
+function formatDefinitionLists(container: HTMLElement): void {
 	for (const dl of container.querySelectorAll('dl.docutils')) {
 		dl.classList.replace('docutils', 'param-list');
 		for (const dt of dl.querySelectorAll(':scope > dt')) {
@@ -49,6 +58,54 @@ export function formatParameterLists(container: HTMLElement): void {
 				typeEl.textContent = type;
 				dt.append(typeEl);
 			}
+		}
+	}
+}
+
+/**
+ * Each run of footnote tables (one table per footnote) becomes one parameter
+ * list with the label as the name and the citation as the description:
+ *
+ *   <dl class="param-list">
+ *     <dt><span class="param-name">[1]</span></dt>
+ *     <dd>citation</dd>
+ *   </dl>
+ *
+ * The links between the footnotes and their references in the text are
+ * removed, because docutils numbers the footnotes of every docstring from 1
+ * and a page that shows several docstrings would link to the wrong one.
+ */
+function formatFootnotes(container: HTMLElement): void {
+	for (const reference of container.querySelectorAll('a.footnote-reference')) {
+		reference.replaceWith(reference.textContent ?? '');
+	}
+	for (const table of container.querySelectorAll('table.footnote')) {
+		if (!table.isConnected) continue;
+		const dl = document.createElement('dl');
+		dl.className = 'param-list';
+		table.before(dl);
+		let next: Element | null = table;
+		while (next?.matches('table.footnote')) {
+			const footnote: Element = next;
+			next = footnote.nextElementSibling;
+			const [label, citation] = footnote.querySelectorAll('td');
+			const dt = document.createElement('dt');
+			const name = document.createElement('span');
+			name.className = 'param-name';
+			name.textContent = label?.textContent?.trim() ?? '';
+			dt.append(name);
+			const dd = document.createElement('dd');
+			if (citation) {
+				// "(1, 2)" before the citation: the links back to the references
+				const backlinks = citation.firstElementChild;
+				if (backlinks?.matches('em') && backlinks.querySelector('a.fn-backref')) backlinks.remove();
+				dd.append(...Array.from(citation.childNodes));
+				if (dd.firstChild?.nodeType === Node.TEXT_NODE) {
+					dd.firstChild.textContent = dd.firstChild.textContent?.trimStart() ?? '';
+				}
+			}
+			dl.append(dt, dd);
+			footnote.remove();
 		}
 	}
 }
