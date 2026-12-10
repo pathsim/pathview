@@ -8,7 +8,7 @@
 		cleanupCodeBlocks,
 		getKatexCssUrl
 	} from '$lib/utils/rstRenderer';
-	import { formatParameterLists } from '$lib/utils/docstringHtml';
+	import { formatDocstring } from '$lib/utils/docstringHtml';
 	import { themeStore } from '$lib/stores/theme';
 	import Icon from '$lib/components/icons/Icon.svelte';
 
@@ -68,7 +68,7 @@
 			// Use tick-like delay to ensure DOM is updated
 			requestAnimationFrame(async () => {
 				if (!container) return;
-				formatParameterLists(container);
+				formatDocstring(container);
 				await renderCodeBlocks(container);
 			});
 		}
@@ -299,7 +299,7 @@
 		border: none;
 	}
 
-	/* Parameter lists (definition lists restructured by formatParameterLists):
+	/* Parameter lists (definition lists and footnotes restructured by formatDocstring):
 	 * a panel with one row per entry, the name and the type left of the
 	 * description, stacked when the documentation is narrow */
 	.docs-content :global(.param-list) {
