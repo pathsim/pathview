@@ -12,9 +12,9 @@ const SETTING_MUTATIONS: Record<string, (value: string) => { attr: string; code:
 	dt:     (v) => ({ attr: 'dt',     code: `sim.dt = ${v}` }),
 	dt_min: (v) => ({ attr: 'dt_min', code: `sim.dt_min = ${v}` }),
 	dt_max: (v) => ({ attr: 'dt_max', code: `sim.dt_max = ${v}` }),
-	rtol:   (v) => ({ attr: 'rtol',   code: `sim.tolerance_lte_rel = ${v}` }),
-	atol:   (v) => ({ attr: 'atol',   code: `sim.tolerance_lte_abs = ${v}` }),
-	ftol:   (v) => ({ attr: 'ftol',   code: `sim.tolerance_fpi = ${v}` }),
+	rtol:   (v) => ({ attr: 'rtol',   code: `sim._set_solver(tolerance_lte_rel=${v})` }),
+	atol:   (v) => ({ attr: 'atol',   code: `sim._set_solver(tolerance_lte_abs=${v})` }),
+	ftol:   (v) => ({ attr: 'ftol',   code: `sim._set_solver(tolerance_fpi=${v})` }),
 	solver: (v) => ({ attr: 'solver', code: `sim._set_solver(${v})` })
 };
 
