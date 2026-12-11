@@ -195,7 +195,8 @@
       "importPath": "pathsim.blocks",
       "params": [
         "tau",
-        "sampling_period"
+        "sampling_period",
+        "initial_value"
       ],
       "inputs": null,
       "outputs": null
