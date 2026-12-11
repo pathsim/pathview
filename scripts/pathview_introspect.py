@@ -13,6 +13,7 @@ extracted-metadata dict shape consumed by the TypeScript registry layer.
 import inspect
 import json
 import re
+import typing
 
 # RST->HTML of docstrings, shared with the PathSim documentation (docstring_html.py).
 # python.ts registers that file as the module docstring_html before inlining this one.
@@ -94,6 +95,35 @@ def format_default(value):
         return repr(value)
     except Exception:
         return None
+
+
+def python_literal(value):
+    """Python source of a literal value, strings in double quotes as their
+    defaults are formatted."""
+    if isinstance(value, str):
+        return json.dumps(value)
+    return repr(value)
+
+
+def param_options(cls):
+    """Allowed values of the parameters of `cls.__init__` that are annotated
+    with `typing.Literal`, as Python expressions, by parameter name."""
+    try:
+        hints = typing.get_type_hints(cls.__init__)
+    except Exception:
+        hints = getattr(cls.__init__, "__annotations__", {})
+    return {
+        name: [python_literal(value) for value in typing.get_args(hint)]
+        for name, hint in hints.items()
+        if typing.get_origin(hint) is typing.Literal
+    }
+
+
+def with_options(params, cls):
+    """Parameter dicts of a block with the allowed values of those that have
+    a fixed set of them, the others unchanged."""
+    options = param_options(cls)
+    return [{**p, "options": options[p["name"]]} if p["name"] in options else p for p in params]
 
 
 def extract_params_from_signature(cls, docstring, infer=None):
@@ -291,7 +321,7 @@ def extract_block(cls):
             "docstringHtml": rst_to_html(rst),
             **ports,
             "portParameters": port_parameters,
-            "params": params,
+            "params": with_options(params, cls),
             "icon": class_icon(cls),
             "hasEvents": has_events(cls),
         }
@@ -304,7 +334,7 @@ def extract_block(cls):
         "docstringHtml": rst_to_html(raw_doc),
         **process_ports(getattr(cls, "input_port_labels", None), getattr(cls, "output_port_labels", None)),
         "portParameters": [],
-        "params": extract_params_from_signature(cls, raw_doc),
+        "params": with_options(extract_params_from_signature(cls, raw_doc), cls),
         "icon": class_icon(cls),
         "hasEvents": has_events(cls),
     }

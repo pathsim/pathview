@@ -121,3 +121,39 @@ def test_has_events():
     assert not has_events(Amplifier)
     assert extract_block(SampleHold)["hasEvents"]
 
+
+# parameters with a fixed set of values ================================================
+
+def test_literal_options():
+    """A parameter annotated with `typing.Literal` offers its values as Python
+    expressions, which the editor writes verbatim into the generated code."""
+    from typing import Literal
+
+    class Limiter(Block):
+        def __init__(self, mode: Literal["warn", "raise", "clamp"] = "warn", order: Literal[1, 2] = 1, gain: float = 1.0):
+            super().__init__()
+
+    params = {p["name"]: p for p in extract_block(Limiter)["params"]}
+    assert params["mode"]["options"] == ['"warn"', '"raise"', '"clamp"']
+    assert params["order"]["options"] == ["1", "2"]
+    assert "options" not in params["gain"]
+
+    #the default is one of the options, so the dropdown shows it
+    assert params["mode"]["default"] in params["mode"]["options"]
+    assert [eval(option) for option in params["mode"]["options"]] == ["warn", "raise", "clamp"]
+
+
+def test_literal_options_without_info():
+    """Blocks without `info()` get their options from the signature as well."""
+    from typing import Literal
+
+    class Plain:
+        input_port_labels = {"in": 0}
+        output_port_labels = {"out": 0}
+
+        def __init__(self, phase: Literal["vapor", "liquid"] = "vapor"):
+            pass
+
+    (param,) = extract_block(Plain)["params"]
+    assert param["options"] == ['"vapor"', '"liquid"']
+

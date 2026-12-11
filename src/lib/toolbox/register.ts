@@ -67,12 +67,13 @@ function buildBlockDefinition(block: IntrospectedBlock, selection: BlockSelectio
 	const inputs = portsFromLabels(block.inputs, block.portParameters);
 	const outputs = portsFromLabels(block.outputs, block.portParameters);
 
-	const params: Record<string, { type: ParamType; default: unknown; description?: string }> = {};
+	const params: Record<string, { type: ParamType; default: unknown; description?: string; options?: string[] }> = {};
 	for (const p of block.params) {
 		params[p.name] = {
 			type: asParamType(p.type),
 			default: p.default,
-			description: p.description || undefined
+			description: p.description || undefined,
+			options: p.options
 		};
 	}
 

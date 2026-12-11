@@ -63,7 +63,7 @@ export interface ParamDefinition {
 	description?: string;
 	min?: number; // For numeric types
 	max?: number; // For numeric types
-	options?: string[]; // For enum-like strings
+	options?: string[]; // Allowed values as Python expressions, for a parameter with a fixed set of them
 }
 
 /** Node shape override (defaults based on the ports if not specified) */

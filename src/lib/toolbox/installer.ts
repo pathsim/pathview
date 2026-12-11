@@ -16,6 +16,8 @@ export interface IntrospectedParam {
 	default: string | null;
 	type: string;
 	description: string;
+	/** Allowed values as Python expressions, for a parameter with a fixed set of them */
+	options?: string[];
 }
 
 /** Ports of a block as the introspector reports them */

@@ -4,7 +4,7 @@ import { defineNode } from '$lib/nodes/defineNode';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { createPorts } from '$lib/stores/graph/helpers';
 import type { ExpandedConnection } from '$lib/bus/expand';
-import { generateNamedConnections, portKey } from './codeBuilder';
+import { generateNamedConnections, generateParamString, portKey } from './codeBuilder';
 
 /** A node with the ports of its type, as a node added in the editor */
 const node = (id: string, type: string) => {
@@ -93,5 +93,14 @@ describe('carrier channels', () => {
 			'conn_1 = Connection(v["out"][1], scope[1])',
 			'conn_2 = Connection(st["out"], scope[2])'
 		]);
+	});
+});
+
+describe('parameters with a fixed set of values', () => {
+	it('writes the picked option, a Python expression, verbatim into the constructor call', () => {
+		const options = ['"warn"', '"raise"', '"clamp"'];
+		expect(generateParamString({ zero_div: options[2], operations: '' }, new Set(['zero_div', 'operations']))).toBe(
+			'zero_div="clamp"'
+		);
 	});
 });

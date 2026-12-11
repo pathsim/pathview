@@ -12,7 +12,7 @@
 	import { iconModeStore } from '$lib/stores/iconMode';
 	import BlockIcon from '$lib/components/icons/BlockIcon.svelte';
 	import { PREVIEW_GAP, previewSideForRotation } from '$lib/utils/previewBounds';
-	import { paramInput } from '$lib/actions/paramInput';
+	import ParamInput from '$lib/components/ParamInput.svelte';
 	import { plotDataStore } from '$lib/plotting/processing/plotDataStore';
 	import { calculateNodeDimensions } from '$lib/constants/dimensions';
 	import { containsMath, renderInlineMath, renderInlineMathSync, measureRenderedMath } from '$lib/utils/inlineMathRenderer';
@@ -253,20 +253,6 @@
 	function handlePinnedParamChange(paramName: string, value: string) {
 		historyStore.mutate(() => graphStore.updateNodeParams(id, { [paramName]: value }));
 	}
-
-	// Format value for display
-	function formatParamValue(value: unknown): string {
-		if (value === null || value === undefined) return '';
-		if (typeof value === 'object') return JSON.stringify(value);
-		return String(value);
-	}
-
-	// Format default value for placeholder (Python style)
-	function formatDefault(value: unknown): string {
-		if (value === null || value === undefined) return 'None';
-		if (typeof value === 'object') return JSON.stringify(value);
-		return String(value);
-	}
 </script>
 
 <!-- Load KaTeX CSS for math rendering in node names -->
@@ -332,15 +318,13 @@
 					{#if paramDef}
 						<div class="pinned-param">
 							<label for="pinned-{id}-{paramName}">{paramName}</label>
-							<input
+							<ParamInput
 								id="pinned-{id}-{paramName}"
-								type="text"
-								value={formatParamValue(data.params[paramName])}
-								placeholder={formatDefault(paramDef.default)}
-								onchange={(e) => handlePinnedParamChange(paramName, e.currentTarget.value)}
+								param={paramDef}
+								value={data.params[paramName]}
+								onchange={(v) => handlePinnedParamChange(paramName, v)}
 								onmousedown={(e) => e.stopPropagation()}
 								onfocus={(e) => e.stopPropagation()}
-								use:paramInput
 							/>
 						</div>
 					{/if}
@@ -576,7 +560,8 @@
 		white-space: nowrap;
 	}
 
-	.pinned-param input {
+	.pinned-param :global(input),
+	.pinned-param :global(select) {
 		flex: 1;
 		min-width: 0;
 		height: 20px;
@@ -590,17 +575,19 @@
 		transition: all var(--transition-fast);
 	}
 
-	.pinned-param input:hover {
+	.pinned-param :global(input):hover,
+	.pinned-param :global(select):hover {
 		border-color: var(--border-focus);
 	}
 
-	.pinned-param input:focus {
+	.pinned-param :global(input):focus,
+	.pinned-param :global(select):focus {
 		outline: none;
 		border-color: var(--node-color);
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--node-color) 20%, transparent);
 	}
 
-	.pinned-param input::placeholder {
+	.pinned-param :global(input)::placeholder {
 		color: var(--text-muted);
 	}
 

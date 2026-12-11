@@ -239,7 +239,7 @@ class BlockExtractor:
             "description": block["description"],
             "docstringHtml": block["docstringHtml"],
             "params": {
-                p["name"]: {k: p[k] for k in ("type", "default", "description")}
+                p["name"]: {k: p[k] for k in ("type", "default", "description", "options") if k in p}
                 for p in block["params"]
             },
             "inputs": block["inputs"],

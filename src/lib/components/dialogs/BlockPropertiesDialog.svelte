@@ -16,6 +16,7 @@
 	import DialogShell from './shared/DialogShell.svelte';
 	import DocumentationSection from './shared/DocumentationSection.svelte';
 	import Icon from '$lib/components/icons/Icon.svelte';
+	import ParamInput from '$lib/components/ParamInput.svelte';
 	import { DEFAULT_NODE_COLOR } from '$lib/utils/colors';
 	import { exportComponent } from '$lib/schema/componentOps';
 	import { NODE_TYPES, RECORDING_TYPES } from '$lib/constants/nodeTypes';
@@ -291,20 +292,6 @@
 		historyStore.mutate(() => graphStore.updateNodeName(nodeId, name));
 	}
 
-	// Format value for display
-	function formatValue(value: unknown): string {
-		if (value === null || value === undefined) return '';
-		if (typeof value === 'object') return JSON.stringify(value);
-		return String(value);
-	}
-
-	// Format default value for placeholder (Python style)
-	function formatDefault(value: unknown): string {
-		if (value === null || value === undefined) return 'None';
-		if (typeof value === 'object') return JSON.stringify(value);
-		return String(value);
-	}
-
 </script>
 
 <DialogShell
@@ -509,26 +496,12 @@
 											{/if}
 										</label>
 										<div class="param-input-row">
-											{#if param.options && param.options.length > 0}
-												<select
-													id="param-{param.name}"
-													value={formatValue(value)}
-													onchange={(e) => handleParamChange(param.name, e.currentTarget.value)}
-												>
-													{#each param.options as option}
-														<option value={option}>{option}</option>
-													{/each}
-												</select>
-											{:else}
-												<input
-													id="param-{param.name}"
-													type="text"
-													value={formatValue(value)}
-													placeholder={formatDefault(param.default)}
-													onchange={(e) => handleParamChange(param.name, e.currentTarget.value)}
-													use:paramInput
-												/>
-											{/if}
+											<ParamInput
+												id="param-{param.name}"
+												{param}
+												{value}
+												onchange={(v) => handleParamChange(param.name, v)}
+											/>
 											<!-- Pin toggle button -->
 											<button
 												class="pin-btn"
