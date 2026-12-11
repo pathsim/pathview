@@ -191,12 +191,8 @@ class BlockExtractor:
 
             print(f"  Processing toolbox: {config['toolbox']}")
 
-            # Import the module
-            try:
-                module = self._import_module(import_path)
-            except Exception as e:
-                print(f"  Warning: Failed to import {import_path}: {e}")
-                continue
+            # Import the module, a missing toolbox would write empty files
+            module = self._import_module(import_path)
 
             for class_name in config["blocks"]:
                 try:
@@ -303,11 +299,7 @@ class EventExtractor:
             import_path = config["importPath"]
             print(f"  Processing events from: {config['toolbox']}")
 
-            try:
-                module = importlib.import_module(import_path)
-            except ImportError as e:
-                print(f"  Warning: Failed to import {import_path}: {e}")
-                continue
+            module = importlib.import_module(import_path)
 
             for event_name in config["events"]:
                 try:
@@ -356,30 +348,16 @@ class SimulationExtractor:
 
         sim_config = self.config.load_json(sim_config_path)
 
-        # Import PathSim Simulation class
-        try:
-            from pathsim import Simulation
-        except ImportError as e:
-            print(f"  Warning: Failed to import pathsim.Simulation: {e}")
-            return {}
-
-        # Get PathSim constants for defaults
-        try:
-            from pathsim._constants import (
-                SIM_TIMESTEP,
-                SIM_TIMESTEP_MIN,
-                SIM_TIMESTEP_MAX,
-                SIM_TOLERANCE_FPI,
-                SOL_TOLERANCE_LTE_ABS,
-                SOL_TOLERANCE_LTE_REL,
-            )
-        except ImportError:
-            SIM_TIMESTEP = 0.01
-            SIM_TIMESTEP_MIN = 1e-12
-            SIM_TIMESTEP_MAX = None
-            SIM_TOLERANCE_FPI = 1e-12
-            SOL_TOLERANCE_LTE_ABS = 1e-6
-            SOL_TOLERANCE_LTE_REL = 1e-3
+        # PathSim Simulation class and the constants for its defaults
+        from pathsim import Simulation
+        from pathsim._constants import (
+            SIM_TIMESTEP,
+            SIM_TIMESTEP_MIN,
+            SIM_TIMESTEP_MAX,
+            SIM_TOLERANCE_FPI,
+            SOL_TOLERANCE_LTE_ABS,
+            SOL_TOLERANCE_LTE_REL,
+        )
 
         sig = inspect.signature(Simulation.__init__)
         skip_params = set(sim_config.get("skipParams", []) + ["self"])
