@@ -88,12 +88,11 @@ button.ghost:hover {
 	color: var(--text);
 }
 
-button.icon-btn {
-	padding: var(--space-sm);
-	width: 32px;
-	height: 32px;
+/* Panel controls are larger than the compact navigation buttons. */
+button.icon-btn:where(:not(.nav *)) {
+	width: var(--space-2xl);
+	height: var(--space-2xl);
 }
-
 
 /* Form elements */
 input,
