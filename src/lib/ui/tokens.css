@@ -109,6 +109,7 @@
 	--nav-padding: var(--space-lg);
 
 	/* ===== Z-INDEX ===== */
+	--z-panel: 90;
 	--z-dropdown: 100;
 	--z-sticky: 200;
 	--z-modal: 1000;

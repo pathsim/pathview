@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/pathsim/ui",
-  "revision": "48ad19cc987af2395e32b65cec2285487d337af9",
+  "revision": "731fc24051b4e287b3c9d7c80ff272302687bbd8",
   "profile": "pathview",
   "files": [
     "LICENSE-MIT",
@@ -9,7 +9,12 @@
     "theme.ts",
     "Icon.svelte",
     "Tooltip.svelte",
+    "ThemeToggle.svelte",
     "controls.css",
+    "ColorPicker.svelte",
+    "panels.ts",
+    "ResizeHandle.svelte",
+    "ResizablePanel.svelte",
     "editor.css",
     "FormField.svelte",
     "dialogs.css",

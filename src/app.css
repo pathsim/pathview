@@ -9,11 +9,6 @@
 	--edge: #808090;
 	--grid-dot: #1a1a24;
 
-	/* ===== PANEL SIZING ===== */
-	--panel-width: 320px;
-	--toolbar-height: 48px;
-	--panel-gap: var(--space-md);
-	--panel-toggles-width: 52px;
 }
 
 [data-theme="light"] {
@@ -72,17 +67,6 @@ h1, h2, h3, h4, h5, h6 {
 .properties-dialog .signal-item.missing {
 	color: var(--text-disabled);
 	text-decoration: line-through;
-}
-
-/* Resize cursors (used by ResizablePanel) */
-body.resizing-ew {
-	cursor: ew-resize !important;
-	user-select: none;
-}
-
-body.resizing-ns {
-	cursor: ns-resize !important;
-	user-select: none;
 }
 
 /* CodeMirror editor styling */

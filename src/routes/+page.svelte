@@ -11,7 +11,7 @@
 	import { PATHVIEW_VERSION } from '$lib/constants/dependencies';
 	import { EXAMPLES, DEFAULT_EXAMPLE } from '$lib/constants/examples';
 	import { themeStore } from '$lib/stores/theme';
-	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+	import ThemeToggle from '$lib/ui/ThemeToggle.svelte';
 	import { AUTOSAVE_KEY, kvGet, hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
 	import { loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile } from '$lib/schema/fileOps';
 	import type { GraphFile } from '$lib/nodes/types';
@@ -136,7 +136,7 @@
 				<a class="icon-btn" href="https://github.com/pathsim/pathview" target="_blank" use:tooltip={'GitHub'} aria-label="GitHub">
 					<Icon name="github" size={14} />
 				</a>
-				<ThemeToggle />
+				<ThemeToggle theme={themeStore} />
 			</div>
 		</header>
 

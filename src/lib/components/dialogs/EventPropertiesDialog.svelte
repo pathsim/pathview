@@ -13,7 +13,7 @@
 	import { generateEventCodeHeader } from '$lib/utils/codePreviewHeader';
 	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { paramInput } from '$lib/actions/paramInput';
-	import ColorPicker from './shared/ColorPicker.svelte';
+	import ColorPicker from '$lib/ui/ColorPicker.svelte';
 	import DialogShell from '$lib/ui/DialogShell.svelte';
 	import DocumentationSection from './shared/DocumentationSection.svelte';
 	import CodePreviewDialog from './CodePreviewDialog.svelte';
