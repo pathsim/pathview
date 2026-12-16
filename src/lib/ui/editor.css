@@ -4,6 +4,8 @@
 
 :root {
 	--properties-width: 520px;
+	--swatch-mark: white;
+	--swatch-shadow: black;
 }
 
 /* Button base */

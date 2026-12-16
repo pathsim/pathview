@@ -24,14 +24,15 @@
 	import KeyboardShortcutsDialog from '$lib/components/dialogs/KeyboardShortcutsDialog.svelte';
 	import PlotOptionsDialog from '$lib/components/dialogs/PlotOptionsDialog.svelte';
 	import SearchDialog from '$lib/components/dialogs/SearchDialog.svelte';
-	import ResizablePanel from '$lib/components/ResizablePanel.svelte';
+	import ResizablePanel from '$lib/ui/ResizablePanel.svelte';
 	import SubsystemBreadcrumb from '$lib/components/SubsystemBreadcrumb.svelte';
 	import RecentFiles from '$lib/components/RecentFiles.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { nodeRegistry } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { BRAND } from '$lib/constants/brand';
-	import { PANEL_GAP, PANEL_TOGGLES_WIDTH, MIN_BOTTOM_PANEL_WIDTH, PANEL_DEFAULTS, NAV_HEIGHT } from '$lib/constants/layout';
+	import { innerHeight, innerWidth } from 'svelte/reactivity/window';
+	import { bottomPanels, PANEL_GAP, PANEL_HEIGHT, PANEL_TOGGLES_WIDTH, NAV_HEIGHT } from '$lib/ui/panels';
 	import { GRID_SIZE } from '$lib/constants/grid';
 	import { DEFAULT_SIMULATION_SETTINGS } from '$lib/nodes/types';
 	import { graphStore } from '$lib/stores/graph';
@@ -62,7 +63,8 @@
 	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { isInputFocused, commitFocusedEntry } from '$lib/utils/focus';
 	import { isTourActive } from '$lib/tours/inputMode';
-	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+	import { themeStore } from '$lib/stores/theme';
+	import ThemeToggle from '$lib/ui/ThemeToggle.svelte';
 	import { startGuidedTour } from '$lib/tours';
 	import type { TourId } from '$lib/tours/types';
 	import { searchDialogStore } from '$lib/stores/searchDialog';
@@ -107,8 +109,8 @@
 	let showCodeEditor = $state(false);
 	let showPlot = $state(false);
 	let showConsole = $state(false);
-	let plotPanelHeight = $state(280);
-	let consolePanelHeight = $state(280);
+	let plotPanelHeight = $state(PANEL_HEIGHT);
+	let consolePanelHeight = $state(PANEL_HEIGHT);
 	let bottomPanelSplit = $state(0.5); // 0-1, ratio of console width to total
 	let showPinnedPreviews = $state(false);
 	let hasAutoOpenedPlot = $state(false); // Only auto-open once
@@ -153,10 +155,6 @@
 	// instead of forcing a full reload + Pyodide reinit.
 	let backendReady: Promise<unknown> | undefined = $state(undefined);
 
-	// Track widths directly - initialized on first dual-panel open
-	let consolePanelWidth = $state<number | undefined>(undefined);
-	let plotPanelWidth = $state<number | undefined>(undefined);
-
 	// Track side panel widths for fitView padding calculation
 	let nodeLibraryWidth = $state(320);
 	let eventsPanelWidth = $state(280);
@@ -173,87 +171,16 @@
 	let nodeLibraryHoveredItem = $state<import('$lib/nodes/types').NodeTypeDefinition | null>(null);
 	let eventsPanelHoveredItem = $state<import('$lib/events/types').EventTypeDefinition | null>(null);
 
-	// Track window size for fitView padding calculation
-	let windowWidth = $state(typeof window !== 'undefined' ? window.innerWidth : 1920);
-	let windowHeight = $state(typeof window !== 'undefined' ? window.innerHeight : 1080);
-
-	function getBottomPanelTotalWidth() {
-		if (typeof window === 'undefined') return 800;
-		// Layout: [toggles + gap][panel1][gap][panel2][gap]
-		return window.innerWidth - PANEL_TOGGLES_WIDTH - PANEL_GAP * 3;
-	}
-
-	// Max width for bottom panels when both are open (total - min for the other panel)
-	const bottomPanelMaxWidth = $derived(
-		showPlot && showConsole ? getBottomPanelTotalWidth() - MIN_BOTTOM_PANEL_WIDTH : undefined
-	);
-
-	// Initialize widths when both panels become visible
-	$effect(() => {
-		if (showPlot && showConsole) {
-			if (consolePanelWidth === undefined || plotPanelWidth === undefined) {
-				const total = getBottomPanelTotalWidth();
-				const consoleW = Math.floor(total * bottomPanelSplit);
-				consolePanelWidth = consoleW;
-				plotPanelWidth = total - consoleW;
-			}
-		} else {
-			// Reset when not both open
-			consolePanelWidth = undefined;
-			plotPanelWidth = undefined;
-		}
-	});
-
-	// Handle width changes from ResizablePanel - use a single derived to avoid circular updates
-	function handleConsoleWidthChange(newWidth: number) {
-		if (!showPlot || !showConsole) return;
-		const total = getBottomPanelTotalWidth();
-		const clampedWidth = Math.max(MIN_BOTTOM_PANEL_WIDTH, Math.min(total - MIN_BOTTOM_PANEL_WIDTH, newWidth));
-		consolePanelWidth = clampedWidth;
-		plotPanelWidth = total - clampedWidth;
-		bottomPanelSplit = clampedWidth / total;
-	}
-
-	function handlePlotWidthChange(newWidth: number) {
-		if (!showPlot || !showConsole) return;
-		const total = getBottomPanelTotalWidth();
-		const clampedWidth = Math.max(MIN_BOTTOM_PANEL_WIDTH, Math.min(total - MIN_BOTTOM_PANEL_WIDTH, newWidth));
-		plotPanelWidth = clampedWidth;
-		consolePanelWidth = total - clampedWidth;
-		bottomPanelSplit = (total - clampedWidth) / total;
-	}
-
-	// Handle window resize - recalculate panel widths maintaining split ratio
-	function handleWindowResize() {
-		// Update window dimensions for fitView padding calculation
-		windowWidth = window.innerWidth;
-		windowHeight = window.innerHeight;
-
-		if (showPlot && showConsole && consolePanelWidth !== undefined && plotPanelWidth !== undefined) {
-			const total = getBottomPanelTotalWidth();
-			const consoleW = Math.max(MIN_BOTTOM_PANEL_WIDTH, Math.min(total - MIN_BOTTOM_PANEL_WIDTH, Math.floor(total * bottomPanelSplit)));
-			consolePanelWidth = consoleW;
-			plotPanelWidth = total - consoleW;
-		}
-	}
-
-	// Panel layout constant - matches --panel-gap (12px) adjusted for max-height formula
-	// Side panels use max-height: calc(100vh - 80px - offset), this constant ensures
-	// the gap between side panels and bottom panels equals --panel-gap
-	const PANEL_OFFSET_ADJUSTMENT = 12;
+	const bottom = $derived(bottomPanels(
+		innerWidth.current ?? 0, innerHeight.current ?? 0, bottomPanelSplit,
+		showConsole ? consolePanelHeight : 0, showPlot ? plotPanelHeight : 0,
+		showNodeLibrary || showEventsPanel || showSubsystemTree || showCodeEditor || showProperties
+	));
 
 	// Node placement grid - used when adding multiple nodes to prevent stacking
 	const NODE_PLACEMENT_COLS = 5;
 	const NODE_PLACEMENT_GAP_X = 40;
 	const NODE_PLACEMENT_GAP_Y = 50;
-
-	// Compute bottom offset for left side panels (avoids console when both shown)
-	const leftPanelBottomOffset = $derived(() => {
-		if (!showPlot && !showConsole) return 0;
-		if (showPlot && showConsole) return consolePanelHeight + PANEL_OFFSET_ADJUSTMENT;
-		// Only one shown - it takes full width
-		return (showPlot ? plotPanelHeight : consolePanelHeight) + PANEL_OFFSET_ADJUSTMENT;
-	});
 
 	// Toggle node library (closes other left panels if open)
 	function toggleNodeLibrary() {
@@ -311,26 +238,9 @@
 		}
 	}
 
-	// Compute bottom offset for right side panel (avoids plot when both shown)
-	const rightPanelBottomOffset = $derived(() => {
-		if (!showPlot && !showConsole) return 0;
-		if (showPlot && showConsole) return plotPanelHeight + PANEL_OFFSET_ADJUSTMENT;
-		// Only one shown - it takes full width
-		return (showPlot ? plotPanelHeight : consolePanelHeight) + PANEL_OFFSET_ADJUSTMENT;
-	});
-
 	// Update fitView padding when panel state changes (in pixels)
 	$effect(() => {
 		if (typeof window === 'undefined') return;
-
-		// Dependencies: panel visibility, widths, heights, and window size
-		// These variable reads ensure the effect reruns when values change
-		const _w = windowWidth;
-		const _h = windowHeight;
-		const _nlw = nodeLibraryWidth;
-		const _epw = eventsPanelWidth;
-		const _stw = subsystemTreeWidth;
-		const _cew = codeEditorWidth;
 
 		// Calculate pixel offsets for each side
 		// Left panels: Block Library, Events or Subsystem Tree (only one can be open at a time)
@@ -347,15 +257,7 @@
 		const rightPanelWidth = showCodeEditor ? codeEditorWidth : showProperties ? propertiesPanelWidth : 0;
 		const rightPx = (rightPanelWidth > 0 ? rightPanelWidth + PANEL_GAP : 0) + 10;
 
-		// Bottom panels: Plot and Console - only use heights of panels that are actually open
-		let bottomPx = 10;
-		if (showPlot && showConsole) {
-			bottomPx = Math.max(plotPanelHeight, consolePanelHeight) + PANEL_GAP + 10;
-		} else if (showPlot) {
-			bottomPx = plotPanelHeight + PANEL_GAP + 10;
-		} else if (showConsole) {
-			bottomPx = consolePanelHeight + PANEL_GAP + 10;
-		}
+		const bottomPx = bottom.clearance + 10;
 
 		// Top: Navigation bar
 		const topPx = NAV_HEIGHT + 10;
@@ -372,14 +274,6 @@
 	let nodeLibraryRef = $state<NodeLibrary | undefined>(undefined);
 	let eventsPanelRef = $state<EventsPanel | undefined>(undefined);
 	let codeEditorRef = $state<CodeEditor | undefined>(undefined);
-
-	// Effective width = base width + detail-column when expanded.
-	const nodeLibraryEffectiveWidth = $derived(
-		nodeLibraryDetailVisible ? nodeLibraryWidth + DETAIL_COLUMN_WIDTH : nodeLibraryWidth
-	);
-	const eventsPanelEffectiveWidth = $derived(
-		eventsPanelDetailVisible ? eventsPanelWidth + DETAIL_COLUMN_WIDTH : eventsPanelWidth
-	);
 
 	let exportDialogOpen = $state(false);
 	let showKeyboardShortcuts = $state(false);
@@ -1246,7 +1140,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} onresize={handleWindowResize} onmousemove={(e) => mousePosition = { x: e.clientX, y: e.clientY }} />
+<svelte:window onkeydown={handleKeydown} onmousemove={(e) => mousePosition = { x: e.clientX, y: e.clientY }} />
 
 <svelte:head>
 	<title>{BRAND.name}</title>
@@ -1354,7 +1248,7 @@
 		</div>
 		<div class="nav-side">
 			{@render viewActions('icon-btn')}
-			<ThemeToggle bind:this={themeToggle} shortcut="T" tour="toolbar-theme" />
+			<ThemeToggle theme={themeStore} bind:this={themeToggle} shortcut="T" tour="toolbar-theme" />
 		</div>
 	</header>
 
@@ -1502,12 +1396,11 @@
 	<!-- Simulation Settings Panel (floating right) -->
 	{#if showProperties}
 		<ResizablePanel
+			onInteract={graphStore.clearSelection}
 			position="right"
 			title="Simulation"
-			initialWidth={310}
-			minWidth={310}
-			maxWidth={310}
-			bottomOffset={rightPanelBottomOffset()}
+			width={propertiesPanelWidth}
+			{bottom}
 			onClose={() => showProperties = false}
 		>
 			<div class="panel-padding">
@@ -1519,20 +1412,17 @@
 	<!-- Block Library Panel (left) -->
 	{#if showNodeLibrary}
 		<ResizablePanel
+			onInteract={graphStore.clearSelection}
 			position="left"
-			width={nodeLibraryEffectiveWidth}
+			width={nodeLibraryWidth}
 			minWidth={280}
-			maxWidth={500 + DETAIL_COLUMN_WIDTH}
-			bottomOffset={leftPanelBottomOffset()}
+			maxWidth={500}
+			{bottom}
 			title="Blocks"
 			rightColumnActive={nodeLibraryDetailVisible}
 			rightColumnWidth={DETAIL_COLUMN_WIDTH}
 			onClose={() => showNodeLibrary = false}
-			onWidthChange={(w) =>
-				(nodeLibraryWidth = Math.min(
-					500,
-					Math.max(280, w - (nodeLibraryDetailVisible ? DETAIL_COLUMN_WIDTH : 0))
-				))}
+			onWidthChange={(w) => nodeLibraryWidth = w}
 		>
 			{#snippet actions()}
 				<button
@@ -1575,20 +1465,17 @@
 	<!-- Events Panel (left) -->
 	{#if showEventsPanel}
 		<ResizablePanel
+			onInteract={graphStore.clearSelection}
 			position="left"
-			width={eventsPanelEffectiveWidth}
+			width={eventsPanelWidth}
 			minWidth={200}
-			maxWidth={400 + DETAIL_COLUMN_WIDTH}
-			bottomOffset={leftPanelBottomOffset()}
+			maxWidth={400}
+			{bottom}
 			title="Events"
 			rightColumnActive={eventsPanelDetailVisible}
 			rightColumnWidth={DETAIL_COLUMN_WIDTH}
 			onClose={() => showEventsPanel = false}
-			onWidthChange={(w) =>
-				(eventsPanelWidth = Math.min(
-					400,
-					Math.max(200, w - (eventsPanelDetailVisible ? DETAIL_COLUMN_WIDTH : 0))
-				))}
+			onWidthChange={(w) => eventsPanelWidth = w}
 		>
 			{#snippet rightColumn()}
 				{#if eventsPanelHoveredItem}
@@ -1618,14 +1505,15 @@
 	<!-- Subsystem Tree Panel (left) -->
 	{#if showSubsystemTree}
 		<ResizablePanel
+			onInteract={graphStore.clearSelection}
 			position="left"
 			width={subsystemTreeWidth}
 			minWidth={220}
 			maxWidth={460}
-			bottomOffset={leftPanelBottomOffset()}
+			{bottom}
 			title="Subsystems"
 			onClose={() => showSubsystemTree = false}
-			onWidthChange={(w) => subsystemTreeWidth = Math.min(460, Math.max(220, w))}
+			onWidthChange={(w) => subsystemTreeWidth = w}
 		>
 			<SubsystemTree />
 		</ResizablePanel>
@@ -1634,14 +1522,15 @@
 	<!-- Code Editor Panel (right) -->
 	{#if showCodeEditor}
 		<ResizablePanel
+			onInteract={graphStore.clearSelection}
 			position="right"
 			width={codeEditorWidth}
 			minWidth={300}
 			maxWidth={700}
-			bottomOffset={rightPanelBottomOffset()}
+			{bottom}
 			title="Editor"
 			onClose={() => showCodeEditor = false}
-			onWidthChange={(w) => codeEditorWidth = Math.min(700, Math.max(300, w))}
+			onWidthChange={(w) => codeEditorWidth = w}
 		>
 			<CodeEditor bind:this={codeEditorRef} />
 		</ResizablePanel>
@@ -1650,15 +1539,11 @@
 	<!-- Plot Panel (floating bottom) -->
 	{#if showPlot}
 		<ResizablePanel
+			onInteract={graphStore.clearSelection}
 			title="Results"
-			position={showConsole ? 'bottom-right' : 'bottom'}
-			initialHeight={280}
-			minHeight={150}
-			minWidth={MIN_BOTTOM_PANEL_WIDTH}
-			maxWidth={bottomPanelMaxWidth}
-			bind:currentHeight={plotPanelHeight}
-			width={plotPanelWidth}
-			onWidthChange={handlePlotWidthChange}
+			{...bottom.plot}
+			onHeightChange={(h) => plotPanelHeight = h}
+			onWidthChange={(w) => bottomPanelSplit = 1 - w / bottom.totalWidth}
 			onClose={() => showPlot = false}
 		>
 			{#snippet header()}
@@ -1714,15 +1599,11 @@
 	<!-- Console Panel (floating bottom-left) -->
 	{#if showConsole}
 		<ResizablePanel
+			onInteract={graphStore.clearSelection}
 			title="Console"
-			position={showPlot ? 'bottom-left' : 'bottom'}
-			initialHeight={280}
-			minHeight={150}
-			minWidth={MIN_BOTTOM_PANEL_WIDTH}
-			maxWidth={bottomPanelMaxWidth}
-			bind:currentHeight={consolePanelHeight}
-			width={consolePanelWidth}
-			onWidthChange={handleConsoleWidthChange}
+			{...bottom.console}
+			onHeightChange={(h) => consolePanelHeight = h}
+			onWidthChange={(w) => bottomPanelSplit = w / bottom.totalWidth}
 			onClose={() => showConsole = false}
 		>
 			{#snippet header()}

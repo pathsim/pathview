@@ -9,7 +9,8 @@
 <script lang="ts">
 	import { nodeRegistry } from '$lib/nodes/registry';
 	import BlockIcon from '$lib/components/icons/BlockIcon.svelte';
-	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+	import { themeStore } from '$lib/stores/theme';
+	import ThemeToggle from '$lib/ui/ThemeToggle.svelte';
 
 	let showMissingOnly = $state(false);
 
@@ -47,7 +48,7 @@
 			<span class="missing-count">{stats.missing} ohne</span>
 		</div>
 		<div class="controls">
-			<ThemeToggle />
+			<ThemeToggle theme={themeStore} />
 			<label><input type="checkbox" bind:checked={showMissingOnly} /> nur fehlende</label>
 		</div>
 	</header>
