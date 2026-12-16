@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import DialogShell from './shared/DialogShell.svelte';
 
 	interface Props {

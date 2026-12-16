@@ -6,7 +6,7 @@
 	import { historyStore } from '$lib/stores/history';
 	import { hoveredHandle } from '$lib/stores/hoveredHandle';
 	import { canTakeDraggedWire } from '$lib/stores/connectionDrag.svelte';
-	import { showTooltip, hideTooltip } from '$lib/components/Tooltip.svelte';
+	import { showTooltip, hideTooltip } from '$lib/ui/Tooltip.svelte';
 	import { getPortPositionCalc } from '$lib/constants/dimensions';
 	import { truncatePortLabel } from '$lib/utils/portLabels';
 

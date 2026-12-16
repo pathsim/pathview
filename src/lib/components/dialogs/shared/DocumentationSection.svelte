@@ -8,9 +8,9 @@
 		cleanupCodeBlocks,
 		getKatexCssUrl
 	} from '$lib/utils/rstRenderer';
-	import { formatDocstring } from '$lib/utils/docstringHtml';
+	import { formatDocstring } from '$lib/ui/docstringHtml';
 	import { themeStore } from '$lib/stores/theme';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 
 	interface Props {
 		// Raw docstring (needs rendering)
@@ -75,7 +75,7 @@
 	});
 
 	// Update code block theme when theme changes
-	themeStore.subscribe(() => {
+	const unsubscribeTheme = themeStore.subscribe(() => {
 		if (expanded && container) {
 			updateCodeBlockTheme();
 		}
@@ -101,6 +101,7 @@
 
 	// Cleanup on destroy
 	onDestroy(() => {
+		unsubscribeTheme();
 		cleanupCodeBlocks();
 	});
 </script>

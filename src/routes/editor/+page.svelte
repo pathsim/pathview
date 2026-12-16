@@ -26,7 +26,8 @@
 	import SearchDialog from '$lib/components/dialogs/SearchDialog.svelte';
 	import ResizablePanel from '$lib/components/ResizablePanel.svelte';
 	import SubsystemBreadcrumb from '$lib/components/SubsystemBreadcrumb.svelte';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import RecentFiles from '$lib/components/RecentFiles.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { nodeRegistry } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { BRAND } from '$lib/constants/brand';
@@ -38,7 +39,6 @@
 	import { historyStore } from '$lib/stores/history';
 	import { settingsStore } from '$lib/stores/settings';
 	import { codeContextStore } from '$lib/stores/codeContext';
-	import { themeStore, type Theme } from '$lib/stores/theme';
 	import { contextMenuStore, type ContextMenuTarget } from '$lib/stores/contextMenu';
 	import { openNodeDialog } from '$lib/stores/nodeDialog';
 	import { openEventDialog } from '$lib/stores/eventDialog';
@@ -48,7 +48,7 @@
 	import { resolveBackend } from '$lib/pyodide/backend';
 	import { runGraphStreamingSimulation, validateGraphSimulation, exportToPython } from '$lib/pyodide/pathsimRunner';
 	import { consoleStore } from '$lib/stores/console';
-	import { newGraph, saveFile, saveAsFile, setupAutoSave, clearAutoSave, debouncedAutoSave, openImportDialog, importFromUrl, currentFileName, loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile, removeRecentFile, installToolboxesForCurrentGraph } from '$lib/schema/fileOps';
+	import { newGraph, saveFile, saveAsFile, setupAutoSave, clearAutoSave, debouncedAutoSave, openImportDialog, importFromUrl, currentFileName, loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile, installToolboxesForCurrentGraph } from '$lib/schema/fileOps';
 	import { AUTOSAVE_KEY, kvGet, hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
 	import type { GraphFile } from '$lib/nodes/types';
 	import { confirmationStore } from '$lib/stores/confirmation';
@@ -59,16 +59,16 @@
 	import { portLabelsStore } from '$lib/stores/portLabels';
 	import { iconModeStore } from '$lib/stores/iconMode';
 	import { clipboardStore } from '$lib/stores/clipboard';
-	import Tooltip, { tooltip } from '$lib/components/Tooltip.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { isInputFocused, commitFocusedEntry } from '$lib/utils/focus';
 	import { isTourActive } from '$lib/tours/inputMode';
-	import { toggleThemeWithTransition } from '$lib/utils/themeTransition';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import { startGuidedTour } from '$lib/tours';
 	import type { TourId } from '$lib/tours/types';
 	import { searchDialogStore } from '$lib/stores/searchDialog';
 
 	// Theme toggle button ref for the radial transition origin (keyboard shortcut)
-	let themeToggleBtn: HTMLButtonElement;
+	let themeToggle: ThemeToggle;
 
 	// Track mouse position for paste operations
 	let mousePosition = $state({ x: 0, y: 0 });
@@ -518,7 +518,6 @@
 	let isContinuing = false; // Synchronous flag to prevent rapid continue calls
 	let hasRunSimulation = $state(false);
 	let statusText = $state('Ready');
-	let currentTheme = $state<Theme>('dark');
 	let consoleLogCount = $state(0);
 	let plotActiveTab = $state(0);
 	let plotViewMode = $state<'tabs' | 'tiles'>('tabs');
@@ -602,10 +601,6 @@
 			contextMenuOpen = state.open;
 			contextMenuPosition = state.position;
 			contextMenuTarget = state.target;
-		});
-
-		const unsubTheme = themeStore.subscribe((theme) => {
-			currentTheme = theme;
 		});
 
 		const unsubNodeCount = graphStore.nodesArray.subscribe((nodes) => {
@@ -745,9 +740,9 @@
 
 		return () => {
 			// Cleanup store subscriptions
+			closeRecents();
 			unsubPinnedPreviews();
 			unsubContextMenu();
-			unsubTheme();
 			unsubNodeCount();
 			unsubPyodide();
 			unsubSimulation();
@@ -937,7 +932,7 @@
 					return;
 				case 't':
 					event.preventDefault();
-					toggleThemeWithTransition(undefined, themeToggleBtn);
+					themeToggle.toggle();
 					return;
 				case '+':
 				case '=':
@@ -1126,59 +1121,47 @@
 	// â”€â”€ Recent files hover menu â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 	const recentFilesSupported = hasFileSystemAccess();
 	let recentFiles = $state<RecentFile[]>([]);
-	let recentFilesMenuOpen = $state(false);
-	let recentOpenTimer: ReturnType<typeof setTimeout> | null = null;
-	let recentCloseTimer: ReturnType<typeof setTimeout> | null = null;
+	const recentFilesMenuOpen = $derived(recentFiles.length > 0);
+	let recentTimer: ReturnType<typeof setTimeout> | undefined;
 	const RECENT_HOVER_OPEN_MS = 250;
 	const RECENT_HOVER_CLOSE_MS = 180;
 
-	function clearRecentTimers() {
-		if (recentOpenTimer) {
-			clearTimeout(recentOpenTimer);
-			recentOpenTimer = null;
-		}
-		if (recentCloseTimer) {
-			clearTimeout(recentCloseTimer);
-			recentCloseTimer = null;
-		}
+	let recentRequest = 0;
+
+	function closeRecents() {
+		clearTimeout(recentTimer);
+		recentRequest++;
+		recentFiles = [];
+	}
+
+	async function showRecents() {
+		clearTimeout(recentTimer);
+		const request = ++recentRequest;
+		const list = await listRecentFiles();
+		if (request !== recentRequest) return;
+		recentFiles = list;
 	}
 
 	function handleOpenGroupEnter() {
 		if (!recentFilesSupported) return;
-		clearRecentTimers();
-		recentOpenTimer = setTimeout(async () => {
-			recentOpenTimer = null;
-			const list = await listRecentFiles();
-			if (list.length === 0) return; // no menu when empty
-			recentFiles = list;
-			recentFilesMenuOpen = true;
-		}, RECENT_HOVER_OPEN_MS);
+		clearTimeout(recentTimer);
+		if (!recentFilesMenuOpen) recentTimer = setTimeout(showRecents, RECENT_HOVER_OPEN_MS);
 	}
 
-	function handleOpenGroupLeave() {
-		clearRecentTimers();
-		recentCloseTimer = setTimeout(() => {
-			recentFilesMenuOpen = false;
-			recentCloseTimer = null;
-		}, RECENT_HOVER_CLOSE_MS);
+	function handleOpenGroupLeave(event: MouseEvent & { currentTarget: HTMLElement }) {
+		if (event.currentTarget.contains(document.activeElement)) return;
+		clearTimeout(recentTimer);
+		recentTimer = setTimeout(closeRecents, RECENT_HOVER_CLOSE_MS);
 	}
 
 	async function handleOpenRecent(id: string) {
-		clearRecentTimers();
-		recentFilesMenuOpen = false;
+		closeRecents();
 		const result = await openRecentFile(id);
 		if (result.success && result.type === 'model') {
 			setTimeout(() => triggerFitView(), 100);
 		} else if (result.error) {
 			consoleStore.error(`[open recent] ${result.error}`);
 		}
-	}
-
-	async function handleRemoveRecent(id: string, e: MouseEvent) {
-		e.stopPropagation();
-		await removeRecentFile(id);
-		recentFiles = await listRecentFiles();
-		if (recentFiles.length === 0) recentFilesMenuOpen = false;
 	}
 
 	/**
@@ -1281,23 +1264,30 @@
 		<Icon name="new-canvas" size={16} />
 	</button>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="open-group" onmouseenter={handleOpenGroupEnter} onmouseleave={handleOpenGroupLeave}>
-		<button class={btn} onclick={handleOpen} use:tooltip={{ text: "Open/Import", shortcut: "Ctrl+O" }} aria-label="Open/Import">
+	<div class="open-group" onmouseenter={handleOpenGroupEnter} onmouseleave={handleOpenGroupLeave}
+		onfocusout={(event) => {
+			if (!event.currentTarget.contains(event.relatedTarget as Node | null)) closeRecents();
+		}}
+		onkeydown={(event) => {
+			if (event.key === 'Escape' && recentFilesMenuOpen) {
+				event.stopPropagation();
+				event.currentTarget.querySelector('button')?.focus();
+				closeRecents();
+			}
+		}}
+	>
+		<button class={btn} onclick={handleOpen}
+			onfocus={(event) => {
+				if (recentFilesSupported && event.currentTarget.matches(':focus-visible')) void showRecents();
+			}}
+			aria-expanded={recentFilesMenuOpen}
+			use:tooltip={{ text: "Open/Import", shortcut: "Ctrl+O" }} aria-label="Open/Import">
 			<Icon name="download" size={16} />
 		</button>
-		{#if recentFilesSupported && recentFilesMenuOpen}
-			<div class="recent-menu" role="menu">
+		{#if recentFilesMenuOpen}
+			<div class="recent-menu" role="group" aria-label="Recent files">
 				<div class="recent-menu-header section-label">Recent files</div>
-				{#each recentFiles as recent (recent.id)}
-					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-					<div class="recent-item" role="menuitem" tabindex="0" onclick={() => handleOpenRecent(recent.id)}>
-						<Icon name="file" size={14} />
-						<span class="recent-name" title={recent.name}>{recent.name}</span>
-						<button class="recent-remove" onclick={(e) => handleRemoveRecent(recent.id, e)} aria-label="Remove from recents">
-							<Icon name="x" size={12} />
-						</button>
-					</div>
-				{/each}
+				<RecentFiles compact bind:files={recentFiles} onopen={handleOpenRecent} />
 			</div>
 		{/if}
 	</div>
@@ -1370,9 +1360,7 @@
 		</div>
 		<div class="nav-side">
 			{@render viewActions('icon-btn')}
-			<button class="icon-btn" bind:this={themeToggleBtn} onclick={(e) => toggleThemeWithTransition(e)} use:tooltip={{ text: currentTheme === 'dark' ? 'Light mode' : 'Dark mode', shortcut: 'T' }} aria-label="Toggle theme" data-tour="toolbar-theme">
-				<Icon name={currentTheme === 'dark' ? 'sun' : 'moon'} size={14} />
-			</button>
+			<ThemeToggle bind:this={themeToggle} shortcut="T" tour="toolbar-theme" />
 		</div>
 	</header>
 
@@ -1794,9 +1782,6 @@
 		onClose={() => codePreviewStore.close()}
 	/>
 
-	<!-- Global Tooltip -->
-	<Tooltip />
-
 	<!-- Global Confirmation Modal -->
 	<ConfirmationModal />
 </div>
@@ -1816,7 +1801,7 @@
 	}
 
 	/* Top nav bar â€” fixed chrome over the canvas. */
-	/* Chrome from .nav (app.css component library); only positioning here. */
+	/* Chrome from .nav (shared navigation); only positioning here. */
 	.editor-nav {
 		position: fixed;
 		top: 0;
@@ -1934,32 +1919,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-
-	.recent-remove {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 18px;
-		height: 18px;
-		padding: 0;
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-		border-radius: var(--radius-sm, 4px);
-		opacity: 0;
-		transition: opacity var(--transition-fast), color var(--transition-fast);
-	}
-
-	.recent-item:hover .recent-remove,
-	.recent-item:focus-within .recent-remove {
-		opacity: 1;
-	}
-
-	.recent-remove:hover {
-		color: var(--error);
-		background: color-mix(in srgb, var(--error) 15%, transparent);
 	}
 
 	/* Hidden-nodes group reuses .open-group/.recent-menu layout; it sits on

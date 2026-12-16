@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: MIT -->
 <script lang="ts" module>
 	import { writable } from 'svelte/store';
 
@@ -98,61 +99,54 @@
 
 	// Svelte action for easy tooltip usage
 	export function tooltip(node: HTMLElement, params: TooltipParams) {
-		// SSR guard - return no-op on server
-		if (typeof window === 'undefined') return { destroy: () => {} };
-
-		let text = typeof params === 'string' ? params : params.text;
-		let shortcut = typeof params === 'string' ? undefined : params.shortcut;
-		let maxWidth = typeof params === 'string' ? undefined : params.maxWidth;
-		let position = typeof params === 'string' ? 'bottom' : (params.position ?? 'bottom');
-
-		// The tooltip of a hovered element follows its parameters, which can
-		// change while it is shown, e.g. when a click toggles what it describes
-		let hovered = false;
+		let active = false;
 
 		function show() {
-			if (text) showTooltip(text, node, position, shortcut, maxWidth);
+			active = true;
+			const options = typeof params === 'string' ? { text: params } : params;
+			if (options.text) showTooltip(options.text, node, options.position, options.shortcut, options.maxWidth);
 			else hideTooltip();
 		}
 
-		function handleMouseEnter() {
-			hovered = true;
-			show();
+		function hide() {
+			if (active) hideTooltip();
+			active = false;
 		}
 
-		function handleMouseLeave() {
-			hovered = false;
-			hideTooltip();
+		function focus() {
+			if (node.matches(':focus-visible')) show();
 		}
 
-		node.addEventListener('mouseenter', handleMouseEnter);
-		node.addEventListener('mouseleave', handleMouseLeave);
+		function dismiss(event: KeyboardEvent) {
+			if (event.key === 'Escape') hide();
+		}
+
+		node.addEventListener('mouseenter', show);
+		node.addEventListener('mouseleave', hide);
+		node.addEventListener('focus', focus);
+		node.addEventListener('blur', hide);
+		node.addEventListener('keydown', dismiss);
 
 		return {
-			update(newParams: TooltipParams) {
-				// Just update the captured variables - handlers reference them via closure
-				text = typeof newParams === 'string' ? newParams : newParams.text;
-				shortcut = typeof newParams === 'string' ? undefined : newParams.shortcut;
-				maxWidth = typeof newParams === 'string' ? undefined : newParams.maxWidth;
-				position = typeof newParams === 'string' ? 'bottom' : (newParams.position ?? 'bottom');
-				if (hovered) show();
+			update(next: TooltipParams) {
+				params = next;
+				if (active) show();
 			},
 			destroy() {
-				node.removeEventListener('mouseenter', handleMouseEnter);
-				node.removeEventListener('mouseleave', handleMouseLeave);
-				hideTooltip();
+				node.removeEventListener('mouseenter', show);
+				node.removeEventListener('mouseleave', hide);
+				node.removeEventListener('focus', focus);
+				node.removeEventListener('blur', hide);
+				node.removeEventListener('keydown', dismiss);
+				hide();
 			}
 		};
 	}
 </script>
 
 <script lang="ts">
-	let tip = $state<TooltipState>({ text: '', x: 0, y: 0, visible: false, position: 'bottom' });
+	let tip = $derived($tooltipStore);
 	let tooltipEl = $state<HTMLDivElement>();
-
-	tooltipStore.subscribe((s) => {
-		tip = s;
-	});
 
 	// Clamp the rendered tooltip to the viewport using its measured size,
 	// so narrow tooltips sit flush at the edges instead of being pushed
@@ -161,7 +155,7 @@
 		if (!tip.visible || !tooltipEl) return;
 		void tip.text; void tip.shortcut; void tip.position;
 		const padding = 8; // Minimum distance from viewport edge
-		// Measure from the unclamped anchor position — a previous run may
+		// Measure from the unclamped anchor position. a previous run may
 		// have shifted the element while Svelte skipped the style attribute.
 		tooltipEl.style.left = `${tip.x}px`;
 		tooltipEl.style.top = `${tip.y}px`;
@@ -185,6 +179,7 @@
 
 {#if tip.visible}
 	<div
+		role="tooltip"
 		bind:this={tooltipEl}
 		class="tooltip tooltip-{tip.position}"
 		style="left: {tip.x}px; top: {tip.y}px;{tip.maxWidth ? ` max-width: ${tip.maxWidth}px;` : ''}"
@@ -201,23 +196,23 @@
 		position: fixed;
 		display: flex;
 		align-items: baseline;
-		gap: 8px;
-		padding: 4px 8px;
+		gap: var(--space-sm);
+		padding: var(--space-xs) var(--space-sm);
 		max-width: 240px;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
-		font-size: 11px;
+		font-size: var(--font-base);
 		color: var(--text-muted);
 		pointer-events: none;
 		z-index: var(--z-tooltip);
 		box-shadow: var(--shadow-lg);
-		animation: fadeIn var(--transition-fast) ease-out;
+		animation: fadeIn var(--transition-fast);
 	}
 
 	.shortcut {
 		font-family: var(--font-mono);
-		font-size: 10px;
+		font-size: var(--font-sm);
 		color: var(--text-disabled);
 		white-space: nowrap;
 	}

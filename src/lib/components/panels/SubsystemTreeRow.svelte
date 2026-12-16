@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { SubsystemTreeNode } from '$lib/stores/graph';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import Self from './SubsystemTreeRow.svelte';
 
 	interface Props {

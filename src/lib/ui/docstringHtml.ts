@@ -1,12 +1,4 @@
-/**
- * Client side of the docstring HTML shared by PathView and the PathSim
- * documentation. The HTML comes from docstring_html.py (rst_to_html).
- *
- * The same file lives in both repositories (pathsim/pathview and pathsim/docs)
- * and has no imports from either, so that it can move into a shared package
- * unchanged. Keep the copies identical.
- */
-
+/* SPDX-License-Identifier: MIT */
 /**
  * Restructure the docutils lists of a rendered docstring into parameter lists,
  * the definition lists (Parameters, Inputs, Outputs, ...) and the footnotes

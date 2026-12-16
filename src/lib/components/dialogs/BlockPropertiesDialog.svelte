@@ -9,13 +9,13 @@
 	import { generateBlockCodeHeader } from '$lib/utils/codePreviewHeader';
 	import { getDocstring } from '$lib/nodes/docstrings';
 	import { themeStore, type Theme } from '$lib/stores/theme';
-	import { tooltip } from '$lib/components/Tooltip.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { paramInput } from '$lib/actions/paramInput';
 	import { loadCodeMirrorModules, createEditorExtensions, type CodeMirrorModules } from '$lib/utils/codemirror';
 	import ColorPicker from './shared/ColorPicker.svelte';
 	import DialogShell from './shared/DialogShell.svelte';
 	import DocumentationSection from './shared/DocumentationSection.svelte';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { DEFAULT_NODE_COLOR } from '$lib/utils/colors';
 	import { exportComponent } from '$lib/schema/componentOps';
 	import { NODE_TYPES, RECORDING_TYPES } from '$lib/constants/nodeTypes';

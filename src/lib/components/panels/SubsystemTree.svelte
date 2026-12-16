@@ -2,7 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import { graphStore } from '$lib/stores/graph';
 	import type { SubsystemTreeNode } from '$lib/stores/graph';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import SubsystemTreeRow from './SubsystemTreeRow.svelte';
 
 	let tree = $state<SubsystemTreeNode[]>([]);

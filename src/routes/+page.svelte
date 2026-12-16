@@ -4,15 +4,16 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import FlowCanvas from '$lib/components/FlowCanvas.svelte';
-	import Icon from '$lib/components/icons/Icon.svelte';
-	import Tooltip, { tooltip } from '$lib/components/Tooltip.svelte';
+	import RecentFiles from '$lib/components/RecentFiles.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { BRAND } from '$lib/constants/brand';
 	import { PATHVIEW_VERSION } from '$lib/constants/dependencies';
 	import { EXAMPLES, DEFAULT_EXAMPLE } from '$lib/constants/examples';
-	import { themeStore, type Theme } from '$lib/stores/theme';
-	import { toggleThemeWithTransition } from '$lib/utils/themeTransition';
+	import { themeStore } from '$lib/stores/theme';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import { AUTOSAVE_KEY, kvGet, hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
-	import { loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile, removeRecentFile } from '$lib/schema/fileOps';
+	import { loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile } from '$lib/schema/fileOps';
 	import type { GraphFile } from '$lib/nodes/types';
 	import { triggerFitView } from '$lib/stores/viewActions';
 	import { consoleStore } from '$lib/stores/console';
@@ -36,8 +37,6 @@
 
 	const editorHref = `${base}/editor`;
 
-	let currentTheme = $state<Theme>('dark');
-
 	// Hero preview: the autosaved session if one exists, a bundled example
 	// otherwise. Loaded into the global graph store, so clicking through to
 	// the editor shows exactly this model (no restore prompt).
@@ -45,16 +44,6 @@
 
 	const recentsSupported = hasFileSystemAccess();
 	let recentFiles = $state<RecentFile[]>([]);
-
-	function relativeTime(ts: number): string {
-		const mins = Math.floor((Date.now() - ts) / 60000);
-		if (mins < 1) return 'just now';
-		if (mins < 60) return `${mins} min ago`;
-		const hours = Math.floor(mins / 60);
-		if (hours < 24) return `${hours} h ago`;
-		const days = Math.floor(hours / 24);
-		return days === 1 ? 'yesterday' : `${days} days ago`;
-	}
 
 	function exampleHref(filename: string): string {
 		return `${editorHref}?model=${encodeURIComponent(`${base}/examples/${filename}`)}`;
@@ -76,12 +65,6 @@
 		}
 	}
 
-	async function handleRemoveRecent(id: string, e: MouseEvent) {
-		e.stopPropagation();
-		await removeRecentFile(id);
-		recentFiles = await listRecentFiles();
-	}
-
 	// Forward deep links to the editor, reacting to the url (a plain onMount
 	// redirect would act on the stale pre-navigation query, see above).
 	$effect(() => {
@@ -94,8 +77,6 @@
 		if (redirecting) {
 			return;
 		}
-
-		const unsubTheme = themeStore.subscribe((t) => (currentTheme = t));
 
 		void (async () => {
 			try {
@@ -126,8 +107,6 @@
 		})();
 
 		void listRecentFiles().then((list) => (recentFiles = list));
-
-		return () => unsubTheme();
 	});
 </script>
 
@@ -157,9 +136,7 @@
 				<a class="icon-btn" href="https://github.com/pathsim/pathview" target="_blank" use:tooltip={'GitHub'} aria-label="GitHub">
 					<Icon name="github" size={14} />
 				</a>
-				<button class="icon-btn" onclick={(e) => toggleThemeWithTransition(e)} use:tooltip={'Toggle theme'} aria-label="Toggle theme">
-					<Icon name={currentTheme === 'dark' ? 'sun' : 'moon'} size={14} />
-				</button>
+				<ThemeToggle />
 			</div>
 		</header>
 
@@ -178,7 +155,7 @@
 					</a>
 					<a href={BRAND.home} target="_blank" class="action-card">
 						<Icon name="home" size={20} />
-						<span>PathSim</span>
+						<span>{BRAND.framework}</span>
 					</a>
 					<a href="https://docs.pathsim.org" target="_blank" class="action-card">
 						<Icon name="book" size={20} />
@@ -215,7 +192,7 @@
 							<Icon name="arrow-right" size={12} />
 						</span>
 					</div>
-					<div class="preview-canvas">
+					<div class="preview-canvas" inert>
 						<FlowCanvas readonly />
 					</div>
 				</a>
@@ -230,24 +207,7 @@
 				<section>
 					<h2 class="section-label">Recent files</h2>
 					<div class="recents">
-						{#each recentFiles as recent (recent.id)}
-							<button class="recent-row card interactive" onclick={() => handleOpenRecent(recent.id)}>
-								<Icon name="file" size={14} />
-								<span class="recent-name">{recent.name}</span>
-								<span class="recent-time">{relativeTime(recent.lastOpened)}</span>
-								<span
-									class="icon-btn recent-remove"
-									role="button"
-									tabindex="0"
-									onclick={(e) => handleRemoveRecent(recent.id, e)}
-									onkeydown={(e) => e.key === 'Enter' && handleRemoveRecent(recent.id, e as unknown as MouseEvent)}
-									use:tooltip={'Remove from list'}
-									aria-label="Remove from recent files"
-								>
-									<Icon name="x" size={12} />
-								</span>
-							</button>
-						{/each}
+						<RecentFiles bind:files={recentFiles} onopen={handleOpenRecent} />
 					</div>
 				</section>
 			{/if}
@@ -297,14 +257,14 @@
 				</p>
 				<div class="examples-grid">
 					{#each EXAMPLES as example (example.filename)}
-						<a href={exampleHref(example.filename)} class="example-card">
+						<a href={exampleHref(example.filename)} class="example-card card interactive">
 							<div class="example-info">
 								<div class="example-name">{example.name}</div>
 								<div class="example-description">{example.description}</div>
 							</div>
 							<div class="example-preview">
 								<img
-									src="{base}/examples/screenshots/{example.basename}-{currentTheme}.png"
+									src="{base}/examples/screenshots/{example.basename}-{$themeStore}.png"
 									alt="{example.name} preview"
 									loading="lazy"
 									decoding="async"
@@ -332,8 +292,6 @@
 		</main>
 		</div>
 	</div>
-
-	<Tooltip />
 {/if}
 
 <style>
@@ -420,7 +378,7 @@
 	}
 
 	.hero-tagline {
-		font-size: 13px;
+		font-size: var(--font-lg);
 		color: var(--text-muted);
 		letter-spacing: 0.2px;
 	}
@@ -474,37 +432,6 @@
 		margin-top: var(--space-lg);
 	}
 
-	.recent-row {
-		display: flex;
-		align-items: center;
-		gap: var(--space-md);
-		padding: var(--space-sm) var(--space-md);
-		text-align: left;
-		font-size: var(--font-base);
-		color: var(--text-muted);
-	}
-
-	.recent-row:hover {
-		background: var(--surface-raised);
-	}
-
-	.recent-name {
-		flex: 1;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.recent-time {
-		font-size: var(--font-sm);
-		color: var(--text-muted);
-	}
-
-	.recent-remove {
-		width: 24px;
-		height: 24px;
-	}
-
 	/* ── Tours ───────────────────────────────────────────────────────────── */
 	.tour-grid {
 		display: grid;
@@ -519,7 +446,7 @@
 		padding: var(--space-md) var(--space-lg);
 		text-decoration: none;
 		color: var(--accent);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+		box-shadow: var(--shadow-sm);
 	}
 
 	.tour-name {
@@ -549,18 +476,9 @@
 		flex-direction: column;
 		align-items: stretch;
 		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-md);
-		overflow: hidden;
 		text-decoration: none;
 		color: inherit;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-		transition: border-color 0.15s ease, box-shadow 0.15s ease;
-	}
-
-	.example-card:hover {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+		box-shadow: var(--shadow-sm);
 	}
 
 	.example-info {
@@ -572,7 +490,7 @@
 		padding: 6px 8px;
 		background: var(--surface-raised);
 		border-bottom: 1px solid var(--border);
-		border-radius: var(--radius-md) var(--radius-md) 0 0;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 		transition: padding 0.15s ease;
 	}
 
@@ -591,10 +509,26 @@
 		transition: max-height 0.15s ease, opacity 0.15s ease, margin 0.15s ease;
 	}
 
-	.example-card:hover .example-description {
+	.example-card:is(:hover, :focus-visible) .example-description {
 		max-height: 100px;
 		opacity: 1;
 		margin-top: 4px;
+	}
+
+	@media (hover: none) {
+		.example-info {
+			position: static;
+		}
+
+		.example-description {
+			max-height: none;
+			opacity: 1;
+			margin-top: var(--space-xs);
+		}
+
+		.example-card .example-preview {
+			padding-top: 0;
+		}
 	}
 
 	.example-preview {

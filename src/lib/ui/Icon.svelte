@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: MIT -->
 <script lang="ts">
 	interface Props {
 		name: string;
@@ -476,6 +477,26 @@
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 		<circle cx="12" cy="12" r="10"/>
 		<polygon points="10 8 16 12 10 16 10 8"/>
+	</svg>
+{:else if name === 'mail'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+	</svg>
+{:else if name === 'package'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="m12 2 10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/>
+	</svg>
+{:else if name === 'roadmap'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M5 22V2m0 2h15l-4 5 4 5H5"/>
+	</svg>
+{:else if name === 'check-square'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M20 12v8H4V4h12M9 10l4 4 9-10"/>
+	</svg>
+{:else if name === 'scale'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M12 3v18M6 21h12M3 7l18-2M5 7l-4 9q4 4 8 0L5 7m14-2-4 9q4 4 8 0l-4-9"/>
 	</svg>
 {:else}
 	<span class="text-icon">{name}</span>
