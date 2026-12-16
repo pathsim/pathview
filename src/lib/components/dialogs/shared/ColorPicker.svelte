@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { tooltip } from '$lib/components/Tooltip.svelte';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { DIALOG_COLOR_PALETTE, DEFAULT_NODE_COLOR } from '$lib/utils/colors';
 
 	interface Props {

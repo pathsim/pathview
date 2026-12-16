@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { confirmationStore, type ConfirmationOptions } from '$lib/stores/confirmation';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import DialogShell from '$lib/components/dialogs/shared/DialogShell.svelte';
 
 	let state = $state<{

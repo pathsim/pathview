@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { consoleStore, type LogEntry } from '$lib/stores/console';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 
 	let logs = $state<LogEntry[]>([]);
 	let scrollContainer: HTMLDivElement | undefined = $state();

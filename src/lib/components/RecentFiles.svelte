@@ -1,6 +1,6 @@
 <script lang="ts">
-	import Icon from '$lib/components/icons/Icon.svelte';
-	import { tooltip } from '$lib/components/Tooltip.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import type { RecentFile } from '$lib/schema/handleStore';
 	import { listRecentFiles, removeRecentFile } from '$lib/schema/fileOps';
 

@@ -27,7 +27,7 @@
 	import { routingStore } from '$lib/stores/routing';
 	import type { Bounds } from '$lib/routing';
 	import type { Position } from '$lib/types/common';
-	import { themeStore, type Theme } from '$lib/stores/theme';
+	import { themeStore } from '$lib/stores/theme';
 	import { clearSelectionTrigger, nudgeTrigger, selectNodeTrigger, registerHasSelection, triggerFitView } from '$lib/stores/viewActions';
 	import { screenToFlow } from '$lib/utils/viewUtils';
 	import { dropTargetBridge } from '$lib/stores/dropTargetBridge';
@@ -67,12 +67,6 @@
 		readonly?: boolean;
 	}
 	let { readonly = false }: Props = $props();
-
-	// Theme for SvelteFlow
-	let colorMode = $state<Theme>('dark');
-	const unsubscribeTheme = themeStore.subscribe((theme) => {
-		colorMode = theme;
-	});
 
 	// Debounced routing context update — coalesces rapid connection changes
 	// (e.g. paste, undo, bulk delete) into a single recalculation
@@ -269,7 +263,7 @@
 	}
 
 	// Cleanup function - will add subscriptions as they're defined
-	const cleanups: (() => void)[] = [unsubscribeTheme, unsubscribeNodeUpdates, unsubscribeClearSelection, unsubscribeNudge, unsubscribeSelectNode];
+	const cleanups: (() => void)[] = [unsubscribeNodeUpdates, unsubscribeClearSelection, unsubscribeNudge, unsubscribeSelectNode];
 	onDestroy(() => {
 		cleanups.forEach(fn => fn());
 		if (routingContextTimer !== null) clearTimeout(routingContextTimer);
@@ -1031,7 +1025,7 @@
 		deleteKeyCode={readonly ? null : ['Delete', 'Backspace']}
 		selectionKeyCode={readonly ? null : ['Shift']}
 		multiSelectionKeyCode={readonly ? null : ['Shift', 'Meta', 'Control']}
-		{colorMode}
+		colorMode={$themeStore}
 		connectOnClick={!readonly}
 		nodesDraggable={!readonly}
 		nodesConnectable={!readonly}

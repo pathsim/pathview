@@ -10,13 +10,13 @@
 	import { generateSingleEventCode, sanitizeName } from '$lib/pyodide/pathsimRunner';
 	import { codeContextStore } from '$lib/stores/codeContext';
 	import { generateEventCodeHeader } from '$lib/utils/codePreviewHeader';
-	import { tooltip } from '$lib/components/Tooltip.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { paramInput } from '$lib/actions/paramInput';
 	import ColorPicker from './shared/ColorPicker.svelte';
 	import DialogShell from './shared/DialogShell.svelte';
 	import DocumentationSection from './shared/DocumentationSection.svelte';
 	import CodePreviewDialog from './CodePreviewDialog.svelte';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { DEFAULT_NODE_COLOR } from '$lib/utils/colors';
 
 	// Get the event from store

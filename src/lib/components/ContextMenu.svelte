@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import Icon from './icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 
 	export type MenuItemType = {
 		label: string;

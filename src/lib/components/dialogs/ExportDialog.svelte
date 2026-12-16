@@ -6,8 +6,8 @@
 	import { codeContextStore } from '$lib/stores/codeContext';
 	import { exportToPython } from '$lib/pyodide/pathsimRunner';
 	import { themeStore, type Theme } from '$lib/stores/theme';
-	import { tooltip } from '$lib/components/Tooltip.svelte';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { loadCodeMirrorModules, createEditorExtensions, type CodeMirrorModules } from '$lib/utils/codemirror';
 	import { downloadPython } from '$lib/utils/download';
 	import DialogShell from './shared/DialogShell.svelte';

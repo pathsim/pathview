@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { settingsStore } from '$lib/stores/settings';
-	import { tooltip } from '$lib/components/Tooltip.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { paramInput } from '$lib/actions/paramInput';
 	import { truncateResultHistory } from '$lib/pyodide/bridge';
 	import type { SolverType } from '$lib/nodes/types';

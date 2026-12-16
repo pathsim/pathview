@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import '$lib/ui/tokens.css';
+	import '$lib/ui/navigation.css';
 	import '../app.css';
+	import Tooltip from '$lib/ui/Tooltip.svelte';
 	import { BRAND } from '$lib/constants/brand';
 
 	interface Props {
@@ -29,6 +32,7 @@
 
 <div class="app">
 	{@render children()}
+	<Tooltip />
 </div>
 
 <style>

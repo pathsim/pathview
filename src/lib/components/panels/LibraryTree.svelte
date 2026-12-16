@@ -13,8 +13,8 @@
 	import { DEFAULT_NODE_WIDTH } from '$lib/constants/dimensions';
 	import { toolboxes } from '$lib/toolbox';
 	import { getCachedPathsimVersion } from '$lib/toolbox/pathsimVersion';
-	import Icon from '$lib/components/icons/Icon.svelte';
-	import { tooltip } from '$lib/components/Tooltip.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 
 	interface Props {
 		items: T[];

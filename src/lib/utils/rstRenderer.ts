@@ -4,7 +4,7 @@
  *
  * The RST is converted to HTML by docstring_html.py (at build time, or in the
  * Pyodide worker for installed toolboxes). The parameter lists are restructured
- * by $lib/utils/docstringHtml.
+ * by $lib/ui/docstringHtml.
  */
 
 import { loadKatex } from './katexLoader';

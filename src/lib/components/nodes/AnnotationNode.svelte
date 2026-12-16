@@ -8,9 +8,9 @@
 	import { getKatexCssUrl } from '$lib/utils/katexLoader';
 	import { DEFAULT_NODE_COLOR } from '$lib/utils/colors';
 	import { GRID_SIZE } from '$lib/constants/grid';
-	import { tooltip } from '$lib/components/Tooltip.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import ColorPicker from '$lib/components/dialogs/shared/ColorPicker.svelte';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import type { Annotation } from '$lib/nodes/types';
 
 	interface Props {

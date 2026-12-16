@@ -4,7 +4,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { untrack } from 'svelte';
 	import { graphStore } from '$lib/stores/graph';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { NAV_HEIGHT, PANEL_GAP } from '$lib/constants/layout';
 
 	interface Props {

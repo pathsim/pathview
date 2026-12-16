@@ -27,7 +27,7 @@
 	import ResizablePanel from '$lib/components/ResizablePanel.svelte';
 	import SubsystemBreadcrumb from '$lib/components/SubsystemBreadcrumb.svelte';
 	import RecentFiles from '$lib/components/RecentFiles.svelte';
-	import Icon from '$lib/components/icons/Icon.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { nodeRegistry } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { BRAND } from '$lib/constants/brand';
@@ -39,7 +39,6 @@
 	import { historyStore } from '$lib/stores/history';
 	import { settingsStore } from '$lib/stores/settings';
 	import { codeContextStore } from '$lib/stores/codeContext';
-	import { themeStore, type Theme } from '$lib/stores/theme';
 	import { contextMenuStore, type ContextMenuTarget } from '$lib/stores/contextMenu';
 	import { openNodeDialog } from '$lib/stores/nodeDialog';
 	import { openEventDialog } from '$lib/stores/eventDialog';
@@ -60,16 +59,16 @@
 	import { portLabelsStore } from '$lib/stores/portLabels';
 	import { iconModeStore } from '$lib/stores/iconMode';
 	import { clipboardStore } from '$lib/stores/clipboard';
-	import Tooltip, { tooltip } from '$lib/components/Tooltip.svelte';
+	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { isInputFocused, commitFocusedEntry } from '$lib/utils/focus';
 	import { isTourActive } from '$lib/tours/inputMode';
-	import { toggleThemeWithTransition } from '$lib/utils/themeTransition';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import { startGuidedTour } from '$lib/tours';
 	import type { TourId } from '$lib/tours/types';
 	import { searchDialogStore } from '$lib/stores/searchDialog';
 
 	// Theme toggle button ref for the radial transition origin (keyboard shortcut)
-	let themeToggleBtn: HTMLButtonElement;
+	let themeToggle: ThemeToggle;
 
 	// Track mouse position for paste operations
 	let mousePosition = $state({ x: 0, y: 0 });
@@ -519,7 +518,6 @@
 	let isContinuing = false; // Synchronous flag to prevent rapid continue calls
 	let hasRunSimulation = $state(false);
 	let statusText = $state('Ready');
-	let currentTheme = $state<Theme>('dark');
 	let consoleLogCount = $state(0);
 	let plotActiveTab = $state(0);
 	let plotViewMode = $state<'tabs' | 'tiles'>('tabs');
@@ -603,10 +601,6 @@
 			contextMenuOpen = state.open;
 			contextMenuPosition = state.position;
 			contextMenuTarget = state.target;
-		});
-
-		const unsubTheme = themeStore.subscribe((theme) => {
-			currentTheme = theme;
 		});
 
 		const unsubNodeCount = graphStore.nodesArray.subscribe((nodes) => {
@@ -749,7 +743,6 @@
 			closeRecents();
 			unsubPinnedPreviews();
 			unsubContextMenu();
-			unsubTheme();
 			unsubNodeCount();
 			unsubPyodide();
 			unsubSimulation();
@@ -939,7 +932,7 @@
 					return;
 				case 't':
 					event.preventDefault();
-					toggleThemeWithTransition(undefined, themeToggleBtn);
+					themeToggle.toggle();
 					return;
 				case '+':
 				case '=':
@@ -1367,9 +1360,7 @@
 		</div>
 		<div class="nav-side">
 			{@render viewActions('icon-btn')}
-			<button class="icon-btn" bind:this={themeToggleBtn} onclick={(e) => toggleThemeWithTransition(e)} use:tooltip={{ text: currentTheme === 'dark' ? 'Light mode' : 'Dark mode', shortcut: 'T' }} aria-label="Toggle theme" data-tour="toolbar-theme">
-				<Icon name={currentTheme === 'dark' ? 'sun' : 'moon'} size={14} />
-			</button>
+			<ThemeToggle bind:this={themeToggle} shortcut="T" tour="toolbar-theme" />
 		</div>
 	</header>
 
@@ -1791,9 +1782,6 @@
 		onClose={() => codePreviewStore.close()}
 	/>
 
-	<!-- Global Tooltip -->
-	<Tooltip />
-
 	<!-- Global Confirmation Modal -->
 	<ConfirmationModal />
 </div>
@@ -1813,7 +1801,7 @@
 	}
 
 	/* Top nav bar â€” fixed chrome over the canvas. */
-	/* Chrome from .nav (app.css component library); only positioning here. */
+	/* Chrome from .nav (shared navigation); only positioning here. */
 	.editor-nav {
 		position: fixed;
 		top: 0;

@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: MIT */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+	z-index: 1;
+}
+::view-transition-new(root) {
+	z-index: 9999;
+}
+
+/* Modern Design System */
+:root {
+	color-scheme: dark;
+	/* ===== SURFACES (2-tier elevation) ===== */
+	--surface: #08080c;
+	--surface-raised: #1c1c26;
+	--surface-hover: color-mix(in srgb, var(--surface-raised) 85%, white);
+
+	/* ===== TEXT (3-tier hierarchy) ===== */
+	--text: #f0f0f5;
+	--text-muted: #9898a8;
+	--text-disabled: #505060;
+
+	/* ===== BORDERS (2-tier) ===== */
+	--border: rgba(255, 255, 255, 0.08);
+	--border-focus: rgba(255, 255, 255, 0.16);
+
+	/* ===== ACCENT ===== */
+	--accent: #0070C0;
+	--accent-hover: #0088E8;
+	--accent-bg: rgba(0, 112, 192, 0.15);
+
+	/* ===== STATUS ===== */
+	--success: #22c55e;
+	--success-bg: rgba(34, 197, 94, 0.1);
+	--warning: #eab308;
+	--warning-bg: rgba(234, 179, 8, 0.1);
+	--error: #ef4444;
+	--error-bg: rgba(239, 68, 68, 0.1);
+
+	/* ===== FONTS ===== */
+	--font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', 'Consolas', monospace;
+
+	/* ===== SHADOWS ===== */
+	--shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+	--shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+	--shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+	--shadow-glow: 0 0 20px rgba(0, 112, 192, 0.4);
+
+	/* ===== TRANSITIONS ===== */
+	--transition-fast: 0.1s ease;
+	--transition-normal: 0.2s ease;
+	--transition-slow: 0.3s ease;
+
+	/* ===== SPACING ===== */
+	--space-xs: 4px;
+	--space-sm: 8px;
+	--space-md: 12px;
+	--space-lg: 16px;
+	--space-xl: 24px;
+	--space-2xl: 32px;
+	--space-3xl: 48px;
+	--space-4xl: 64px;
+
+	/* ===== BORDER RADIUS ===== */
+	--radius-sm: 6px;
+	--radius-md: 10px;
+	--radius-lg: 14px;
+	--radius-xl: 20px;
+
+	--font-xs: 10px;
+	--font-sm: 11px;
+	--font-base: 12px;
+	--font-md: 14px;
+	--font-lg: 16px;
+	--icon-xs: 12px;
+	--icon-sm: 14px;
+	--icon-md: 16px;
+	--icon-lg: 20px;
+	--icon-xl: 24px;
+	--icon-button-size: 32px;
+	--header-height: 40px;
+	--app-min-width: 280px;
+	--nav-padding: var(--space-lg);
+
+	/* ===== Z-INDEX ===== */
+	--z-dropdown: 100;
+	--z-sticky: 200;
+	--z-modal: 1000;
+	--z-tooltip: 1100;
+}
+
+/* Light Theme */
+[data-theme="light"] {
+	color-scheme: light;
+	/* Surfaces */
+	--surface: #f0f0f4;
+	--surface-raised: #ffffff;
+	--surface-hover: color-mix(in srgb, var(--surface-raised) 90%, black);
+
+	/* Text */
+	--text: #1a1a1f;
+	--text-muted: #626272;
+	--text-disabled: #909098;
+
+	/* Borders */
+	--border: rgba(0, 0, 0, 0.10);
+	--border-focus: rgba(0, 0, 0, 0.20);
+
+	/* Accent */
+	--accent-bg: rgba(0, 112, 192, 0.12);
+
+	/* Shadows */
+	--shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
+	--shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+	--shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.1);
+	--shadow-glow: 0 0 20px rgba(0, 112, 192, 0.25);
+}
+
+:root[data-density="compact"] {
+	/* ===== FONT SIZES ===== */
+	--font-xs: 9px;
+	--font-sm: 10px;
+	--font-base: 11px;
+	--font-md: 12px;
+	--font-lg: 14px;
+
+	/* ===== ICON SIZES ===== */
+	--icon-xs: 8px;
+	--icon-sm: 12px;
+	--icon-md: 14px;
+	--icon-lg: 16px;
+	--icon-xl: 18px;
+
+	--icon-button-size: 28px;
+	--nav-padding: var(--space-md);
+}
+
+[data-brand="fastsim"], [data-package="fastsim"] {
+	--accent: #d14129;
+	--accent-hover: #e04d35;
+	--accent-bg: rgba(209, 65, 41, 0.15);
+	--shadow-glow: 0 0 20px rgba(209, 65, 41, 0.25);
+}
+
+[data-theme="light"]:is([data-brand="fastsim"], [data-package="fastsim"]) {
+	--accent-bg: rgba(209, 65, 41, 0.12);
+}

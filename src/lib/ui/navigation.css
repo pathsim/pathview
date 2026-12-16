@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: MIT */
+.nav {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: var(--header-height);
+	padding: 0 var(--nav-padding);
+	background: var(--surface-raised);
+	border-bottom: 1px solid var(--border);
+	flex-shrink: 0;
+}
+
+.nav .nav-side {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+}
+
+.icon-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--icon-button-size);
+	height: var(--icon-button-size);
+	border-radius: var(--radius-md);
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	padding: 0;
+	transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.icon-btn:hover {
+	background: var(--surface-hover);
+	color: var(--text);
+}
+
+.nav .icon-btn {
+	flex-shrink: 0;
+	text-decoration: none;
+}
+
+.nav .icon-btn:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 0;
+}

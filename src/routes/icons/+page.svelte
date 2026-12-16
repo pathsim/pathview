@@ -9,13 +9,9 @@
 <script lang="ts">
 	import { nodeRegistry } from '$lib/nodes/registry';
 	import BlockIcon from '$lib/components/icons/BlockIcon.svelte';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
-	let theme = $state<'dark' | 'light'>('dark');
 	let showMissingOnly = $state(false);
-
-	$effect(() => {
-		document.documentElement.setAttribute('data-theme', theme);
-	});
 
 	const defs = nodeRegistry.getAll();
 
@@ -51,9 +47,7 @@
 			<span class="missing-count">{stats.missing} ohne</span>
 		</div>
 		<div class="controls">
-			<button onclick={() => (theme = theme === 'dark' ? 'light' : 'dark')}>
-				{theme === 'dark' ? '☾ dark' : '☀ light'}
-			</button>
+			<ThemeToggle />
 			<label><input type="checkbox" bind:checked={showMissingOnly} /> nur fehlende</label>
 		</div>
 	</header>
@@ -143,16 +137,6 @@
 		align-items: center;
 		font-size: 12px;
 		color: var(--text-muted);
-	}
-
-	.controls button {
-		background: var(--surface-raised);
-		border: 1px solid var(--border);
-		color: var(--text);
-		border-radius: 6px;
-		padding: 4px 10px;
-		font-size: 12px;
-		cursor: pointer;
 	}
 
 	h2 {

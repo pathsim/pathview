@@ -1,0 +1,14 @@
+{
+  "source": "https://github.com/pathsim/ui",
+  "revision": "1d76225fd832f459ae147d515bbc9beb1eed6532",
+  "profile": "pathview",
+  "files": [
+    "LICENSE-MIT",
+    "tokens.css",
+    "navigation.css",
+    "theme.ts",
+    "Icon.svelte",
+    "Tooltip.svelte",
+    "docstringHtml.ts"
+  ]
+}
