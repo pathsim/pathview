@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FormField from '$lib/ui/FormField.svelte';
 	import { onDestroy } from 'svelte';
 	import { graphStore } from '$lib/stores/graph';
 	import { historyStore } from '$lib/stores/history';
@@ -437,31 +438,33 @@
 						<div class="section">
 							<div class="params-grid">
 								{#each node.inputs as port, i (port.id)}
-									<div class="param-item">
-										<label for="port-in-{i}">in {i}</label>
-										<input
-											id="port-in-{i}"
-											type="text"
-											value={port.name}
-											placeholder={PORT_NAME.input(i)}
-											onchange={(e) => handlePortNameChange('input', i, e.currentTarget.value)}
-										/>
-									</div>
+									<FormField id="port-in-{i}" label="in {i}">
+										{#snippet children(control)}
+											<input
+												{...control}
+												type="text"
+												value={port.name}
+												placeholder={PORT_NAME.input(i)}
+												onchange={(e) => handlePortNameChange('input', i, e.currentTarget.value)}
+											/>
+										{/snippet}
+									</FormField>
 								{/each}
 								{#if node.inputs.length > 0 && node.outputs.length > 0}
 									<div class="port-divider"></div>
 								{/if}
 								{#each node.outputs as port, i (port.id)}
-									<div class="param-item">
-										<label for="port-out-{i}">out {i}</label>
-										<input
-											id="port-out-{i}"
-											type="text"
-											value={port.name}
-											placeholder={PORT_NAME.output(i)}
-											onchange={(e) => handlePortNameChange('output', i, e.currentTarget.value)}
-										/>
-									</div>
+									<FormField id="port-out-{i}" label="out {i}">
+										{#snippet children(control)}
+											<input
+												{...control}
+												type="text"
+												value={port.name}
+												placeholder={PORT_NAME.output(i)}
+												onchange={(e) => handlePortNameChange('output', i, e.currentTarget.value)}
+											/>
+										{/snippet}
+									</FormField>
 								{/each}
 							</div>
 						</div>
@@ -470,7 +473,7 @@
 					<!-- Parameters -->
 					{#if isBusSelector}
 						<div class="section">
-							<div class="section-title">Signals</div>
+							<div class="section-title section-label">Signals</div>
 							{#if busSignalOptions.length === 0 && missingSignals.length === 0}
 								<div class="no-params">Connect a bus to the input to pick signals</div>
 							{:else}
@@ -496,52 +499,48 @@
 						</div>
 					{:else if typeDef.params.length > 0}
 						<div class="section">
-							<div class="section-title">Parameters</div>
+							<div class="section-title section-label">Parameters</div>
 							<div class="params-grid">
 								{#each typeDef.params as param}
 									{@const value = node.params[param.name]}
 									{@const pinned = isParamPinned(param.name)}
-									<div class="param-item">
-										<label for="param-{param.name}">
-											<span>{param.name}</span>
-											{#if param.description}
-												<span class="help-icon" use:tooltip={param.description}>?</span>
-											{/if}
-										</label>
-										<div class="param-input-row">
-											{#if param.options && param.options.length > 0}
-												<select
-													id="param-{param.name}"
-													value={formatValue(value)}
-													onchange={(e) => handleParamChange(param.name, e.currentTarget.value)}
+									<FormField id="param-{param.name}" label={param.name} help={param.description}>
+										{#snippet children(control)}
+											<div class="param-input-row">
+												{#if param.options && param.options.length > 0}
+													<select
+														{...control}
+														value={formatValue(value)}
+														onchange={(e) => handleParamChange(param.name, e.currentTarget.value)}
+													>
+														{#each param.options as option}
+															<option value={option}>{option}</option>
+														{/each}
+													</select>
+												{:else}
+													<input
+														{...control}
+														type="text"
+														value={formatValue(value)}
+														placeholder={formatDefault(param.default)}
+														onchange={(e) => handleParamChange(param.name, e.currentTarget.value)}
+														use:paramInput
+													/>
+												{/if}
+												<!-- Pin toggle button -->
+												<button
+													class="pin-btn"
+													class:pinned
+													data-tour="block-pin-btn"
+													onclick={() => togglePinParam(param.name)}
+													use:tooltip={pinned ? "Unpin from node" : "Pin to node"}
+													aria-label={pinned ? "Unpin from node" : "Pin to node"}
 												>
-													{#each param.options as option}
-														<option value={option}>{option}</option>
-													{/each}
-												</select>
-											{:else}
-												<input
-													id="param-{param.name}"
-													type="text"
-													value={formatValue(value)}
-													placeholder={formatDefault(param.default)}
-													onchange={(e) => handleParamChange(param.name, e.currentTarget.value)}
-													use:paramInput
-												/>
-											{/if}
-											<!-- Pin toggle button -->
-											<button
-												class="pin-btn"
-												class:pinned
-												data-tour="block-pin-btn"
-												onclick={() => togglePinParam(param.name)}
-												use:tooltip={pinned ? "Unpin from node" : "Pin to node"}
-												aria-label={pinned ? "Unpin from node" : "Pin to node"}
-											>
-												<Icon name={pinned ? 'pin-filled' : 'pin'} size={14} />
-											</button>
-										</div>
-									</div>
+													<Icon name={pinned ? 'pin-filled' : 'pin'} size={14} />
+												</button>
+											</div>
+										{/snippet}
+									</FormField>
 								{/each}
 							</div>
 						</div>
@@ -563,19 +562,6 @@
 </DialogShell>
 
 <style>
-	/* Uses global .properties-dialog styles from app.css */
-
-	/* Block-specific: param input row with pin button */
-	.param-input-row {
-		display: flex;
-		align-items: center;
-		gap: var(--space-xs);
-	}
-
-	.param-input-row > :first-child {
-		flex: 1;
-		min-width: 0;
-	}
 
 	.port-divider {
 		height: 1px;

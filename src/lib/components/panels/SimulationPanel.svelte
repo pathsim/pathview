@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FormField from '$lib/ui/FormField.svelte';
 	import { onDestroy } from 'svelte';
 	import { settingsStore } from '$lib/stores/settings';
 	import { tooltip } from '$lib/ui/Tooltip.svelte';
@@ -71,45 +72,41 @@
 
 <div class="simulation-panel">
 	<div class="settings-grid">
-		<div class="setting-item">
-			<label for="duration">
-				<span>Duration</span>
-				<span class="help-icon" use:tooltip={helpText.duration}>?</span>
-			</label>
-			<div class="input-with-unit">
-				<input
-					id="duration"
-					type="text"
-					class="code-input"
-					value={settings.duration}
-					placeholder={DEFAULT_SIMULATION_SETTINGS.duration}
-					onchange={(e) => updateSetting('duration', e.currentTarget.value)}
-					spellcheck="false"
-					use:paramInput
-				/>
-				<span class="unit">s</span>
-			</div>
-		</div>
+		<FormField id="duration" label="Duration" help={helpText.duration}>
+			{#snippet children(control)}
+				<div class="input-with-unit">
+					<input
+						{...control}
+						type="text"
+						class="code-input"
+						value={settings.duration}
+						placeholder={DEFAULT_SIMULATION_SETTINGS.duration}
+						onchange={(e) => updateSetting('duration', e.currentTarget.value)}
+						spellcheck="false"
+						use:paramInput
+					/>
+					<span class="unit">s</span>
+				</div>
+			{/snippet}
+		</FormField>
 
-		<div class="setting-item">
-			<label for="dt">
-				<span>Time Step</span>
-				<span class="help-icon" use:tooltip={helpText.dt}>?</span>
-			</label>
-			<div class="input-with-unit">
-				<input
-					id="dt"
-					type="text"
-					class="code-input"
-					value={settings.dt}
-					placeholder={DEFAULT_SIMULATION_SETTINGS.dt}
-					onchange={(e) => updateSetting('dt', e.currentTarget.value)}
-					spellcheck="false"
-					use:paramInput
-				/>
-				<span class="unit">s</span>
-			</div>
-		</div>
+		<FormField id="dt" label="Time Step" help={helpText.dt}>
+			{#snippet children(control)}
+				<div class="input-with-unit">
+					<input
+						{...control}
+						type="text"
+						class="code-input"
+						value={settings.dt}
+						placeholder={DEFAULT_SIMULATION_SETTINGS.dt}
+						onchange={(e) => updateSetting('dt', e.currentTarget.value)}
+						spellcheck="false"
+						use:paramInput
+					/>
+					<span class="unit">s</span>
+				</div>
+			{/snippet}
+		</FormField>
 
 	</div>
 
@@ -136,22 +133,22 @@
 			<div class="matrix-cell">
 				{#each solverMatrix.adaptive.explicit as solver}
 					<button
-						class="solver-pill"
-						class:selected={settings.solver === solver}
+						class="pill small mono solver-pill"
+						aria-pressed={settings.solver === solver}
 						onclick={() => selectSolver(solver)}
 					>
-						{solver}
+						<span>{solver}</span>
 					</button>
 				{/each}
 			</div>
 			<div class="matrix-cell">
 				{#each solverMatrix.fixed.explicit as solver}
 					<button
-						class="solver-pill"
-						class:selected={settings.solver === solver}
+						class="pill small mono solver-pill"
+						aria-pressed={settings.solver === solver}
 						onclick={() => selectSolver(solver)}
 					>
-						{solver}
+						<span>{solver}</span>
 					</button>
 				{/each}
 			</div>
@@ -164,22 +161,22 @@
 			<div class="matrix-cell">
 				{#each solverMatrix.adaptive.implicit as solver}
 					<button
-						class="solver-pill"
-						class:selected={settings.solver === solver}
+						class="pill small mono solver-pill"
+						aria-pressed={settings.solver === solver}
 						onclick={() => selectSolver(solver)}
 					>
-						{solver}
+						<span>{solver}</span>
 					</button>
 				{/each}
 			</div>
 			<div class="matrix-cell">
 				{#each solverMatrix.fixed.implicit as solver}
 					<button
-						class="solver-pill"
-						class:selected={settings.solver === solver}
+						class="pill small mono solver-pill"
+						aria-pressed={settings.solver === solver}
 						onclick={() => selectSolver(solver)}
 					>
-						{solver}
+						<span>{solver}</span>
 					</button>
 				{/each}
 			</div>
@@ -188,112 +185,102 @@
 
 	<!-- Tolerances -->
 	<div class="settings-grid">
-		<div class="setting-item">
-			<label for="rtol">
-				<span>Rel. Tolerance</span>
-				<span class="help-icon" use:tooltip={helpText.rtol}>?</span>
-			</label>
-			<input
-				id="rtol"
-				type="text"
-				class="code-input"
-				value={settings.rtol}
-				placeholder={DEFAULT_SIMULATION_SETTINGS.rtol}
-				onchange={(e) => updateSetting('rtol', e.currentTarget.value)}
-				spellcheck="false"
-				use:paramInput
-			/>
-		</div>
-		<div class="setting-item">
-			<label for="atol">
-				<span>Abs. Tolerance</span>
-				<span class="help-icon" use:tooltip={helpText.atol}>?</span>
-			</label>
-			<input
-				id="atol"
-				type="text"
-				class="code-input"
-				value={settings.atol}
-				placeholder={DEFAULT_SIMULATION_SETTINGS.atol}
-				onchange={(e) => updateSetting('atol', e.currentTarget.value)}
-				spellcheck="false"
-				use:paramInput
-			/>
-		</div>
-		<div class="setting-item">
-			<label for="ftol">
-				<span>FP Tolerance</span>
-				<span class="help-icon" use:tooltip={helpText.ftol}>?</span>
-			</label>
-			<input
-				id="ftol"
-				type="text"
-				class="code-input"
-				value={settings.ftol}
-				placeholder={DEFAULT_SIMULATION_SETTINGS.ftol}
-				onchange={(e) => updateSetting('ftol', e.currentTarget.value)}
-				spellcheck="false"
-				use:paramInput
-			/>
-		</div>
+		<FormField id="rtol" label="Rel. Tolerance" help={helpText.rtol}>
+			{#snippet children(control)}
+				<input
+					{...control}
+					type="text"
+					class="code-input"
+					value={settings.rtol}
+					placeholder={DEFAULT_SIMULATION_SETTINGS.rtol}
+					onchange={(e) => updateSetting('rtol', e.currentTarget.value)}
+					spellcheck="false"
+					use:paramInput
+				/>
+			{/snippet}
+		</FormField>
+		<FormField id="atol" label="Abs. Tolerance" help={helpText.atol}>
+			{#snippet children(control)}
+				<input
+					{...control}
+					type="text"
+					class="code-input"
+					value={settings.atol}
+					placeholder={DEFAULT_SIMULATION_SETTINGS.atol}
+					onchange={(e) => updateSetting('atol', e.currentTarget.value)}
+					spellcheck="false"
+					use:paramInput
+				/>
+			{/snippet}
+		</FormField>
+		<FormField id="ftol" label="FP Tolerance" help={helpText.ftol}>
+			{#snippet children(control)}
+				<input
+					{...control}
+					type="text"
+					class="code-input"
+					value={settings.ftol}
+					placeholder={DEFAULT_SIMULATION_SETTINGS.ftol}
+					onchange={(e) => updateSetting('ftol', e.currentTarget.value)}
+					spellcheck="false"
+					use:paramInput
+				/>
+			{/snippet}
+		</FormField>
 	</div>
 
 	<!-- Timestep Limits -->
 	<div class="settings-grid">
-		<div class="setting-item">
-			<label for="dt_min">
-				<span>Min Timestep</span>
-				<span class="help-icon" use:tooltip={helpText.dt_min}>?</span>
-			</label>
-			<div class="input-with-unit">
-				<input
-					id="dt_min"
-					type="text"
-					class="code-input"
-					value={settings.dt_min}
-					placeholder={DEFAULT_SIMULATION_SETTINGS.dt_min}
-					onchange={(e) => updateSetting('dt_min', e.currentTarget.value)}
-					spellcheck="false"
-					use:paramInput
-				/>
-				<span class="unit">s</span>
-			</div>
-		</div>
-		<div class="setting-item">
-			<label for="dt_max">
-				<span>Max Timestep</span>
-				<span class="help-icon" use:tooltip={helpText.dt_max}>?</span>
-			</label>
-			<div class="input-with-unit">
-				<input
-					id="dt_max"
-					type="text"
-					class="code-input"
-					value={settings.dt_max}
-					placeholder={DEFAULT_SIMULATION_SETTINGS.dt_max}
-					onchange={(e) => updateSetting('dt_max', e.currentTarget.value)}
-					spellcheck="false"
-					use:paramInput
-				/>
-				<span class="unit">s</span>
-			</div>
-		</div>
+		<FormField id="dt_min" label="Min Timestep" help={helpText.dt_min}>
+			{#snippet children(control)}
+				<div class="input-with-unit">
+					<input
+						{...control}
+						type="text"
+						class="code-input"
+						value={settings.dt_min}
+						placeholder={DEFAULT_SIMULATION_SETTINGS.dt_min}
+						onchange={(e) => updateSetting('dt_min', e.currentTarget.value)}
+						spellcheck="false"
+						use:paramInput
+					/>
+					<span class="unit">s</span>
+				</div>
+			{/snippet}
+		</FormField>
+		<FormField id="dt_max" label="Max Timestep" help={helpText.dt_max}>
+			{#snippet children(control)}
+				<div class="input-with-unit">
+					<input
+						{...control}
+						type="text"
+						class="code-input"
+						value={settings.dt_max}
+						placeholder={DEFAULT_SIMULATION_SETTINGS.dt_max}
+						onchange={(e) => updateSetting('dt_max', e.currentTarget.value)}
+						spellcheck="false"
+						use:paramInput
+					/>
+					<span class="unit">s</span>
+				</div>
+			{/snippet}
+		</FormField>
 	</div>
 
 	<!-- Visualization -->
-	<div class="setting-item full-width">
-		<span class="setting-label">
+	<div class="setting-item">
+		<span class="setting-label section-label">
 			<span>Ghost Traces</span>
 			<span class="help-icon" use:tooltip={helpText.ghostTraces}>?</span>
 		</span>
 		<div class="ghost-selector">
 			{#each [0, 1, 2, 3, 4, 5, 6, 7, 8] as n}
 				<button
-					class="ghost-pill"
-					class:active={settings.ghostTraces === n}
+					class="pill small ghost-pill"
+					aria-pressed={settings.ghostTraces === n}
 					onclick={() => setGhostTraces(n)}
 				>
-					{n}
+					<span>{n}</span>
 				</button>
 			{/each}
 		</div>
@@ -311,61 +298,22 @@
 		overflow-y: auto;
 	}
 
-	.settings-grid {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-sm);
-	}
-
 	.setting-item {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-xs);
 	}
 
-	.setting-item.full-width {
-		grid-column: 1 / -1;
-	}
-
-	.setting-item label,
-	.setting-item .setting-label {
+	.setting-label {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		font-size: 10px;
-		font-weight: 600;
-		color: var(--text-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.5px;
-	}
-
-	.setting-item input {
-		width: 100%;
-		padding: 6px 8px;
-		font-size: 12px;
-	}
-
-	.input-with-unit {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-	}
-
-	.input-with-unit input {
-		flex: 1;
-	}
-
-	.unit {
-		font-size: 10px;
-		color: var(--text-disabled);
-		min-width: 12px;
+		gap: var(--space-xs);
 	}
 
 	/* Code input styling for Python expressions */
 	.code-input {
 		font-family: var(--font-mono);
-		font-size: 11px;
-		letter-spacing: -0.3px;
+		letter-spacing: -0.02em;
 	}
 
 	/* Solver matrix */
@@ -374,8 +322,6 @@
 		flex-direction: column;
 		gap: var(--space-xs);
 	}
-
-	/* .section-label comes from the app.css component library */
 
 	.solver-matrix {
 		display: grid;
@@ -389,17 +335,17 @@
 	.matrix-header {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		font-size: 9px;
+		gap: var(--space-xs);
+		font-size: var(--font-xs);
 		color: var(--text-disabled);
-		padding: 4px 6px;
+		padding: var(--space-xs) var(--control-inset);
 	}
 
 	.matrix-header.col-header {
 		justify-content: center;
 		font-weight: 500;
 		text-transform: uppercase;
-		letter-spacing: 0.3px;
+		letter-spacing: var(--header-tracking);
 	}
 
 	.matrix-header.row-header {
@@ -407,9 +353,9 @@
 		justify-content: center;
 		align-items: center;
 		font-weight: 500;
-		padding: 6px 4px;
+		padding: var(--control-inset) var(--space-xs);
 		text-transform: uppercase;
-		letter-spacing: 0.3px;
+		letter-spacing: var(--header-tracking);
 	}
 
 	.rotated-text {
@@ -419,84 +365,30 @@
 		white-space: nowrap;
 	}
 
-	.help-icon {
-		font-size: 9px;
-		font-weight: 600;
-		color: var(--text-disabled);
-		cursor: help;
-		flex-shrink: 0;
-	}
-
-	.help-icon:hover {
-		color: var(--text-muted);
-	}
-
 	.matrix-cell {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
-		padding: 4px;
+		gap: var(--space-xs);
+		padding: var(--space-xs);
 		align-items: center;
 		justify-content: center;
 	}
 
 	.solver-pill {
-		padding: 4px 0;
-		width: 64px;
-		text-align: center;
-		font-size: 10px;
-		font-weight: 500;
-		font-family: var(--font-mono);
-		background: var(--surface-raised);
-		border: 1px solid var(--border);
+		width: var(--space-4xl);
+		padding: 0;
 		border-radius: var(--radius-sm);
-		color: var(--text-muted);
-		cursor: pointer;
-		transition: all var(--transition-fast);
 	}
 
-	.solver-pill:hover {
-		border-color: var(--border-focus);
-		color: var(--text);
-	}
-
-	.solver-pill.selected {
-		background: color-mix(in srgb, var(--accent) 15%, var(--surface-raised));
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	/* Ghost traces pill selector */
 	.ghost-selector {
 		display: flex;
-		gap: 4px;
+		gap: var(--space-xs);
 	}
 
 	.ghost-pill {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 26px;
-		height: 24px;
-		font-size: 10px;
-		font-weight: 500;
-		background: var(--surface-raised);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		color: var(--text-muted);
-		cursor: pointer;
-		transition: all var(--transition-fast);
-	}
-
-	.ghost-pill:hover {
-		background: var(--surface-hover);
-		border-color: var(--border-focus);
-		color: var(--text);
-	}
-
-	.ghost-pill.active {
-		background: color-mix(in srgb, var(--accent) 15%, var(--surface-raised));
-		border-color: var(--accent);
-		color: var(--accent);
+		flex: 1;
+		max-width: var(--icon-button-size);
+		min-width: 0;
+		padding: 0;
 	}
 </style>

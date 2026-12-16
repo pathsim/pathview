@@ -224,8 +224,8 @@
 										<div class="col-line">
 											{#each lineStyles as style}
 												<button
-													class="style-pill"
-													class:active={settings.lineStyle === style.value}
+													class="pill small style-pill"
+													aria-pressed={settings.lineStyle === style.value}
 													onclick={() => toggleLineStyle(traceId, style.value)}
 													title={style.label}
 												>
@@ -244,8 +244,8 @@
 										<div class="col-marker">
 											{#each markerStyles as style}
 												<button
-													class="style-pill marker-pill"
-													class:active={settings.markerStyle === style.value}
+													class="pill small style-pill marker-pill"
+													aria-pressed={settings.markerStyle === style.value}
 													onclick={() => toggleMarkerStyle(traceId, style.value)}
 													title={style.label}
 												>
@@ -421,35 +421,10 @@
 
 	/* Pills */
 	.style-pill {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 4px 6px;
-		min-width: 28px;
-		height: 24px;
-		font-size: 10px;
-		font-weight: 500;
-		background: var(--surface-raised);
-		border: 1px solid var(--border);
+		padding: var(--space-xs) var(--control-inset);
+		min-width: var(--icon-button-size);
 		border-radius: var(--radius-sm);
-		color: var(--text-muted);
-		cursor: pointer;
-		transition: all var(--transition-fast);
 	}
 
-	.style-pill:hover {
-		background: var(--surface-hover);
-		border-color: var(--border-focus);
-		color: var(--text);
-	}
-
-	.style-pill.active {
-		background: color-mix(in srgb, var(--accent) 15%, var(--surface-raised));
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	.marker-pill {
-		min-width: 24px;
-	}
+	.marker-pill { min-width: var(--space-xl); }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FormField from '$lib/ui/FormField.svelte';
 	import { onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import { eventStore } from '$lib/stores/events';
@@ -165,10 +166,10 @@
 				<!-- Block References -->
 				{#if blockVarNames().length > 0}
 					<div class="section">
-						<div class="section-title">Block References</div>
+						<div class="section-title section-label">Block References</div>
 						<div class="block-pills">
 							{#each blockVarNames() as varName}
-								<span class="block-pill">{varName}</span>
+								<span class="pill mono"><span>{varName}</span></span>
 							{/each}
 						</div>
 					</div>
@@ -177,29 +178,25 @@
 				<!-- Parameters -->
 				{#if typeDef.params.length > 0}
 					<div class="section" class:with-separator={blockVarNames().length > 0}>
-						<div class="section-title">Parameters</div>
+						<div class="section-title section-label">Parameters</div>
 						<div class="params-grid">
 							{#each typeDef.params as param}
 								{@const value = event.params[param.name]}
 								{@const tooltipText = param.type === 'callable'
 									? (param.description ? param.description + '. Define functions in Code Editor (E)' : 'Define functions in Code Editor (E)')
 									: param.description}
-								<div class="param-item">
-									<label for="param-{param.name}">
-										<span>{param.name}</span>
-										{#if tooltipText}
-											<span class="help-icon" use:tooltip={tooltipText}>?</span>
-										{/if}
-									</label>
-									<input
-										id="param-{param.name}"
-										type="text"
-										value={formatValue(value)}
-										placeholder={formatDefault(param.default)}
-										onchange={(e) => handleParamChange(param.name, e.currentTarget.value)}
-										use:paramInput
-									/>
-								</div>
+								<FormField id="param-{param.name}" label={param.name} help={tooltipText}>
+									{#snippet children(control)}
+										<input
+											{...control}
+											type="text"
+											value={formatValue(value)}
+											placeholder={formatDefault(param.default)}
+											onchange={(e) => handleParamChange(param.name, e.currentTarget.value)}
+											use:paramInput
+										/>
+									{/snippet}
+								</FormField>
 							{/each}
 						</div>
 					</div>
@@ -225,7 +222,6 @@
 />
 
 <style>
-	/* Uses global .properties-dialog styles from app.css */
 
 	/* Event-specific: section separator */
 	.section.with-separator {
@@ -241,17 +237,7 @@
 	.block-pills {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: var(--control-inset);
 		margin-bottom: var(--space-xs);
-	}
-
-	.block-pill {
-		padding: 4px 10px;
-		font-size: 11px;
-		font-family: var(--font-mono);
-		background: var(--surface-raised);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		color: var(--text-muted);
 	}
 </style>

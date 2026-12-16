@@ -324,10 +324,10 @@
 				</span>
 				{#if step === 'source'}
 					<div class="header-tabs">
-						<button class="header-tab" class:active={tab === 'catalog'} onclick={() => (tab = 'catalog')}>Catalog</button>
-						<button class="header-tab" class:active={tab === 'pypi'} onclick={() => (tab = 'pypi')}>PyPI</button>
-						<button class="header-tab" class:active={tab === 'url'} onclick={() => (tab = 'url')}>URL</button>
-						<button class="header-tab" class:active={tab === 'file'} onclick={() => (tab = 'file')}>File</button>
+						<button class="pill small" aria-pressed={tab === 'catalog'} onclick={() => (tab = 'catalog')}><span>Catalog</span></button>
+						<button class="pill small" aria-pressed={tab === 'pypi'} onclick={() => (tab = 'pypi')}><span>PyPI</span></button>
+						<button class="pill small" aria-pressed={tab === 'url'} onclick={() => (tab = 'url')}><span>URL</span></button>
+						<button class="pill small" aria-pressed={tab === 'file'} onclick={() => (tab = 'file')}><span>File</span></button>
 					</div>
 				{/if}
 				<div class="header-actions">
@@ -648,8 +648,6 @@
 </DialogShell>
 
 <style>
-	/* Uses global .dialog-backdrop, .dialog-header, .glass-panel, .icon-btn,
-	   .ghost button, default button, input/select/textarea from app.css */
 
 	:global(.manager-modal) {
 		width: 90%;
@@ -767,45 +765,6 @@
 
 	.add-row {
 		align-self: flex-end;
-	}
-
-	/* Pill tabs in the dialog header (matching plot panel pattern) */
-	.header-tabs {
-		display: flex;
-		gap: var(--space-xs);
-		margin-left: var(--space-sm);
-		margin-right: auto;
-		overflow-x: auto;
-	}
-
-	.header-tab {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		height: 24px;
-		padding: 0 10px;
-		font-size: var(--font-sm);
-		font-weight: 500;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		color: var(--text-muted);
-		cursor: pointer;
-		white-space: nowrap;
-		text-transform: none;
-		letter-spacing: 0;
-	}
-
-	.header-tab:hover {
-		background: var(--surface-hover);
-		border-color: var(--border-focus);
-		color: var(--text-muted);
-	}
-
-	.header-tab.active {
-		background: color-mix(in srgb, var(--accent) 15%, var(--surface));
-		border-color: var(--accent);
-		color: var(--accent);
 	}
 
 	.catalog-grid {

@@ -13,33 +13,22 @@
 	});
 
 	onDestroy(unsubscribe);
-
-	function handleClick(index: number) {
-		graphStore.navigateTo(index);
-	}
-
-	function handleKeydown(event: KeyboardEvent, index: number) {
-		if (event.key === 'Enter' || event.key === ' ') {
-			event.preventDefault();
-			handleClick(index);
-		}
-	}
 </script>
 
 {#if !isAtRoot}
 	<nav class="breadcrumb glass-panel" data-tour="breadcrumb" transition:fly={{ y: -10, duration: 150 }}>
 		{#each breadcrumbs as crumb, i}
 			<button
-				class="crumb-pill"
-				class:current={i === breadcrumbs.length - 1}
-				onclick={() => handleClick(i)}
-				onkeydown={(e) => handleKeydown(e, i)}
+				class="pill crumb-pill"
+				aria-current={i === breadcrumbs.length - 1 ? 'location' : undefined}
+				aria-label={crumb.name}
+				onclick={() => graphStore.navigateTo(i)}
 				disabled={i === breadcrumbs.length - 1}
 			>
 				{#if i === 0}
 					<Icon name="home" size={14} />
 				{:else}
-					{crumb.name}
+					<span>{crumb.name}</span>
 				{/if}
 			</button>
 		{/each}
@@ -57,31 +46,11 @@
 	}
 
 	.crumb-pill {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		background: var(--surface-raised);
-		border: 1px solid var(--border);
-		height: 32px;
-		padding: 0 12px;
-		border-radius: 16px;
-		color: var(--text-muted);
-		font-size: 11px;
-		font-weight: 500;
-		cursor: pointer;
-		transition: all var(--transition-fast);
+		min-height: var(--space-2xl);
+		padding-inline: var(--space-md);
 	}
 
-	.crumb-pill:hover:not(:disabled) {
-		background: var(--surface-hover);
-		border-color: var(--border-focus);
-		color: var(--text);
-	}
-
-	.crumb-pill.current {
-		background: color-mix(in srgb, var(--accent) 15%, var(--surface-raised));
-		border-color: var(--accent);
-		color: var(--accent);
+	.crumb-pill:disabled {
 		cursor: default;
 		opacity: 1;
 	}
