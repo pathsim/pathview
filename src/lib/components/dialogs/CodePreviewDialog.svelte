@@ -1,125 +1,81 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
-	import { themeStore, type Theme } from '$lib/stores/theme';
+	import { themeStore } from '$lib/stores/theme';
+	import { downloadPython } from '$lib/utils/download';
 	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
-	import { loadCodeMirrorModules, createEditorExtensions, type CodeMirrorModules } from '$lib/utils/codemirror';
+	import { loadCodeMirrorModules, createEditorExtensions } from '$lib/utils/codemirror';
 	import DialogShell from './shared/DialogShell.svelte';
 
 	interface Props {
 		open: boolean;
 		code: string;
 		title: string;
+		filename?: string;
 		onClose: () => void;
 	}
 
-	let { open = false, code = '', title = 'Python Code', onClose }: Props = $props();
+	let { open, code, title, filename, onClose }: Props = $props();
 
+	const titleId = $props.id();
 	let editorContainer = $state<HTMLDivElement | undefined>(undefined);
-	let editorView: import('@codemirror/view').EditorView | null = null;
-	let cmModules: CodeMirrorModules | null = null;
 	let editorLoading = $state(true);
-	let currentTheme = $state<Theme>('dark');
 	let copied = $state(false);
+	let copyFailed = $state(false);
 
-	// Max height before scrolling
-	const MAX_CONTENT_HEIGHT = 600;
-
-	// Subscribe to theme changes
-	const unsubscribeTheme = themeStore.subscribe((theme) => {
-		currentTheme = theme;
-		if (editorView && cmModules && editorContainer) {
-			recreateEditor();
-		}
-	});
-
-	// Handle dialog open/close
 	$effect(() => {
-		if (open) {
-			copied = false;
-			editorLoading = true;
-			setTimeout(() => initEditor(), 0);
-		} else {
-			destroyEditor();
-		}
-	});
+		const parent = editorContainer;
+		if (!open || !parent) return;
+		const dark = $themeStore === 'dark';
+		const doc = code;
+		let view: import('@codemirror/view').EditorView | undefined;
+		let disposed = false;
+		editorLoading = true;
+		copied = false;
+		copyFailed = false;
 
-	// Update editor content when code changes while open
-	$effect(() => {
-		if (open && editorView && code !== editorView.state.doc.toString()) {
-			editorView.dispatch({
-				changes: {
-					from: 0,
-					to: editorView.state.doc.length,
-					insert: code
-				}
+		void loadCodeMirrorModules().then((modules) => {
+			if (disposed) return;
+			view = new modules.EditorView({
+				doc,
+				extensions: createEditorExtensions(modules, dark, { readOnly: true }),
+				parent
 			});
-		}
+			editorLoading = false;
+		});
+
+		return () => {
+			disposed = true;
+			view?.destroy();
+		};
 	});
 
-	function getExtensions() {
-		if (!cmModules) return [];
-		return createEditorExtensions(cmModules, currentTheme === 'dark', {
-			readOnly: true
-		});
-	}
-
-	function destroyEditor() {
-		if (editorView) {
-			editorView.destroy();
-			editorView = null;
+	async function copyToClipboard() {
+		try {
+			await navigator.clipboard.writeText(code);
+		} catch {
+			copyFailed = true;
+			return;
 		}
-	}
-
-	function recreateEditor() {
-		if (!editorView || !editorContainer || !cmModules) return;
-		const currentCode = editorView.state.doc.toString();
-		editorView.destroy();
-		editorView = new cmModules.EditorView({
-			doc: currentCode,
-			extensions: getExtensions(),
-			parent: editorContainer
-		});
-	}
-
-	async function initEditor() {
-		if (!editorContainer) return;
-
-		destroyEditor();
-
-		cmModules = await loadCodeMirrorModules();
-
-		editorView = new cmModules.EditorView({
-			doc: code,
-			extensions: getExtensions(),
-			parent: editorContainer
-		});
-
-		editorLoading = false;
-	}
-
-	function copyToClipboard() {
-		navigator.clipboard.writeText(code);
+		copyFailed = false;
 		copied = true;
 		setTimeout(() => (copied = false), 2000);
 	}
-
-	onDestroy(() => {
-		unsubscribeTheme();
-		destroyEditor();
-	});
 </script>
 
 <DialogShell
 	{open}
 	{onClose}
-	ariaLabelledby="dialog-title"
-	backdropClass="dialog-backdrop nested"
+	ariaLabelledby={titleId}
+	backdropClass={filename ? 'dialog-backdrop' : 'dialog-backdrop nested'}
+	dataTour={filename ? 'dialog-python-export' : undefined}
 	dialogClass="dialog glass-panel code-preview-dialog"
 >
 	<div class="dialog-header">
-		<span id="dialog-title">{title}</span>
+		<span id={titleId}>{title}</span>
 		<div class="header-actions">
+			{#if copyFailed}
+				<span role="alert">Copy failed</span>
+			{/if}
 			<button
 				class="icon-btn"
 				class:success={copied}
@@ -127,12 +83,19 @@
 				use:tooltip={copied ? "Copied!" : "Copy to Clipboard"}
 				aria-label="Copy to Clipboard"
 			>
-				{#if copied}
-					<Icon name="check" size={16} />
-				{:else}
-					<Icon name="copy" size={16} />
-				{/if}
+				<Icon name={copied ? 'check' : 'copy'} size={16} />
 			</button>
+			{#if filename}
+				{@const downloadName = filename}
+				<button
+					class="icon-btn"
+					onclick={() => downloadPython(code, downloadName)}
+					use:tooltip={'Download .py'}
+					aria-label="Download Python file"
+				>
+					<Icon name="download" size={16} />
+				</button>
+			{/if}
 			<button
 				class="icon-btn"
 				onclick={onClose}
@@ -156,7 +119,7 @@
 <style>
 	:global(.code-preview-dialog) {
 		width: 90%;
-		max-width: 700px;
+		max-width: 800px;
 		max-height: 80vh;
 		display: flex;
 		flex-direction: column;
@@ -175,7 +138,6 @@
 
 	.code-preview {
 		overflow: hidden;
-		max-height: 600px;
 	}
 
 	.code-preview :global(.cm-editor) {
@@ -196,6 +158,6 @@
 		justify-content: center;
 		height: 100%;
 		color: var(--text-muted);
-		font-size: 12px;
+		font-size: var(--font-md);
 	}
 </style>
