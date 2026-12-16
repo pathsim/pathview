@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Icon from '$lib/ui/Icon.svelte';
-	import DialogShell from './shared/DialogShell.svelte';
+	import DialogShell from '$lib/ui/DialogShell.svelte';
 
 	interface Props {
 		open: boolean;

@@ -17,7 +17,7 @@ import { driver, type DriveStep, type Config } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import './tour.css';
 
-import { confirmationStore } from '$lib/stores/confirmation';
+import { confirmationStore } from '$lib/ui/confirmation';
 import { TourSession } from './session';
 import { loadDemo } from './actions';
 import type { TourId, TourScript } from './types';

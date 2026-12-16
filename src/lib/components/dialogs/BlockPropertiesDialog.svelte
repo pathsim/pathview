@@ -13,7 +13,7 @@
 	import { paramInput } from '$lib/actions/paramInput';
 	import { loadCodeMirrorModules, createEditorExtensions, type CodeMirrorModules } from '$lib/utils/codemirror';
 	import ColorPicker from './shared/ColorPicker.svelte';
-	import DialogShell from './shared/DialogShell.svelte';
+	import DialogShell from '$lib/ui/DialogShell.svelte';
 	import DocumentationSection from './shared/DocumentationSection.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { DEFAULT_NODE_COLOR } from '$lib/utils/colors';

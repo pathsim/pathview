@@ -1,22 +1,16 @@
-<!--
-  Shared dialog shell — provides backdrop + scaled glass-panel wrapper +
-  Escape-to-close + click-outside-to-close. Inner markup (header/body/footer)
-  stays in each consumer so existing dialogs can adopt this incrementally
-  without churning their content.
-
-  Custom keyboard handling stays in the consumer (extra svelte:window listener);
-  if the consumer also handles Escape, set `closeOnEscape={false}` to avoid
-  double-firing.
--->
+<!-- SPDX-License-Identifier: MIT -->
 <script lang="ts">
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import type { Snippet } from 'svelte';
+	import { activateOverlay, containTab } from './overlay';
 
 	interface Props {
 		open: boolean;
 		onClose: () => void;
 		ariaLabelledby?: string;
+		ariaLabel?: string;
+		ariaDescribedby?: string;
 		dataTour?: string;
 		role?: 'dialog' | 'alertdialog';
 		closeOnEscape?: boolean;
@@ -33,6 +27,8 @@
 		open,
 		onClose,
 		ariaLabelledby,
+		ariaLabel,
+		ariaDescribedby,
 		dataTour,
 		role = 'dialog',
 		closeOnEscape = true,
@@ -50,13 +46,20 @@
 		if (e.target === e.currentTarget) onClose();
 	}
 
-	function handleKeydown(e: KeyboardEvent) {
-		if (!open) return;
-		if (closeOnEscape && e.key === 'Escape') onClose();
-	}
-</script>
+	let panel = $state<HTMLDivElement>();
 
-<svelte:window onkeydown={handleKeydown} />
+	$effect(() => {
+		if (!open || !panel) return;
+		const node = panel;
+		return activateOverlay(node, (event) => {
+			if (event.key === 'Tab') containTab(node, event);
+			if (event.key === 'Escape' && closeOnEscape) {
+				event.preventDefault();
+				onClose();
+			}
+		});
+	});
+</script>
 
 {#if open}
 	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
@@ -67,6 +70,7 @@
 		role="presentation"
 	>
 		<div
+			bind:this={panel}
 			class={dialogClass}
 			style={dialogStyle}
 			data-tour={dataTour}
@@ -74,7 +78,9 @@
 			{role}
 			tabindex="-1"
 			aria-modal="true"
+			aria-label={ariaLabel}
 			aria-labelledby={ariaLabelledby}
+			aria-describedby={ariaDescribedby}
 		>
 			{@render children()}
 		</div>

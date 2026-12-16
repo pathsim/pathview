@@ -1,61 +1,36 @@
+<!-- SPDX-License-Identifier: MIT -->
 <script lang="ts">
-	import { onDestroy } from 'svelte';
-	import { confirmationStore, type ConfirmationOptions } from '$lib/stores/confirmation';
-	import Icon from '$lib/ui/Icon.svelte';
-	import DialogShell from '$lib/components/dialogs/shared/DialogShell.svelte';
-
-	let state = $state<{
-		open: boolean;
-		options: ConfirmationOptions | null;
-	}>({ open: false, options: null });
-
-	const unsubscribe = confirmationStore.subscribe((s) => {
-		state = { open: s.open, options: s.options };
-	});
-	onDestroy(unsubscribe);
-
-	function handleConfirm() {
-		confirmationStore.confirm();
-	}
-
-	function handleCancel() {
-		confirmationStore.cancel();
-	}
-
-	function handleEnterKey(event: KeyboardEvent) {
-		if (state.open && event.key === 'Enter') {
-			handleConfirm();
-		}
-	}
+	import { confirmationStore } from './confirmation';
+	import Icon from './Icon.svelte';
+	import DialogShell from './DialogShell.svelte';
 </script>
 
-<svelte:window onkeydown={handleEnterKey} />
-
 <DialogShell
-	open={state.open && state.options !== null}
-	onClose={handleCancel}
+	open={!!$confirmationStore}
+	onClose={confirmationStore.cancel}
 	ariaLabelledby="confirmation-title"
+	ariaDescribedby="confirmation-message"
 	role="alertdialog"
 	dialogClass="confirmation-dialog glass-panel"
 >
-	{#if state.options}
+	{#if $confirmationStore}
 		<div class="dialog-header">
-			<span id="confirmation-title">{state.options.title}</span>
-			<button class="icon-btn" onclick={handleCancel} aria-label="Close">
-				<Icon name="x" size={16} />
+			<span id="confirmation-title">{$confirmationStore.title}</span>
+			<button type="button" class="icon-btn" onclick={confirmationStore.cancel} aria-label="Close">
+				<Icon name="x" />
 			</button>
 		</div>
 
 		<div class="dialog-body">
-			<p id="confirmation-message">{state.options.message}</p>
+			<p id="confirmation-message">{$confirmationStore.message}</p>
 		</div>
 
 		<div class="dialog-actions">
-			<button class="ghost" onclick={handleCancel}>
-				{state.options.cancelText}
+			<button type="button" class="ghost" onclick={confirmationStore.cancel}>
+				{$confirmationStore.cancelText}
 			</button>
-			<button onclick={handleConfirm}>
-				{state.options.confirmText}
+			<button type="button" data-initial-focus onclick={confirmationStore.confirm}>
+				{$confirmationStore.confirmText}
 			</button>
 		</div>
 	{/if}
@@ -63,14 +38,16 @@
 
 <style>
 	:global(.confirmation-dialog) {
-		width: 90%;
-		max-width: 320px;
+		width: min(90%, var(--confirmation-width));
+		max-height: calc(100dvh - 2 * var(--space-sm));
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
 	}
 
 	.dialog-body {
+		overflow: auto;
+		overflow-wrap: anywhere;
 		padding: var(--space-md);
 	}
 
@@ -85,6 +62,7 @@
 	.dialog-actions {
 		display: flex;
 		justify-content: flex-end;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 		padding: var(--space-sm) var(--space-md) var(--space-md);
 	}
@@ -93,7 +71,7 @@
 		padding: var(--space-sm) var(--space-md);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
-		font-size: 11px;
+		font-size: var(--font-base);
 		font-weight: 500;
 		cursor: pointer;
 		transition: all var(--transition-fast);

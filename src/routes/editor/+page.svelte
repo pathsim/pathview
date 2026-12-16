@@ -18,7 +18,7 @@
 	import SubsystemTree from '$lib/components/panels/SubsystemTree.svelte';
 	import ToolboxManagerDialog from '$lib/components/dialogs/ToolboxManagerDialog.svelte';
 	import { bootstrapToolboxes, seedPreloadedToolboxes, type ToolboxConfig } from '$lib/toolbox';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import ContextMenu from '$lib/ui/ContextMenu.svelte';
 	import { buildContextMenuItems, type ContextMenuCallbacks } from '$lib/components/contextMenuBuilders';
 	import ExportDialog from '$lib/components/dialogs/ExportDialog.svelte';
 	import KeyboardShortcutsDialog from '$lib/components/dialogs/KeyboardShortcutsDialog.svelte';
@@ -42,7 +42,7 @@
 	import { contextMenuStore, type ContextMenuTarget } from '$lib/stores/contextMenu';
 	import { openNodeDialog } from '$lib/stores/nodeDialog';
 	import { openEventDialog } from '$lib/stores/eventDialog';
-	import type { MenuItemType } from '$lib/components/ContextMenu.svelte';
+	import type { MenuItemType } from '$lib/ui/ContextMenu.svelte';
 	import { pyodideState, simulationState, initPyodide, stopSimulation, continueStreamingSimulation, stageMutations, resetSimulation } from '$lib/pyodide/bridge';
 	import { pendingMutationCount } from '$lib/pyodide/mutationQueue';
 	import { resolveBackend } from '$lib/pyodide/backend';
@@ -51,8 +51,8 @@
 	import { newGraph, saveFile, saveAsFile, setupAutoSave, clearAutoSave, debouncedAutoSave, openImportDialog, importFromUrl, currentFileName, loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile, installToolboxesForCurrentGraph } from '$lib/schema/fileOps';
 	import { AUTOSAVE_KEY, kvGet, hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
 	import type { GraphFile } from '$lib/nodes/types';
-	import { confirmationStore } from '$lib/stores/confirmation';
-	import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
+	import { confirmationStore } from '$lib/ui/confirmation';
+	import ConfirmationModal from '$lib/ui/ConfirmationModal.svelte';
 	import { triggerFitView, triggerZoomIn, triggerZoomOut, triggerPan, getViewportCenter, screenToFlow, triggerClearSelection, triggerNudge, hasAnySelection, setFitViewPadding, triggerFlyInAnimation } from '$lib/stores/viewActions';
 	import { nodeUpdatesStore } from '$lib/stores/nodeUpdates';
 	import { pinnedPreviewsStore } from '$lib/stores/pinnedPreviews';
@@ -854,13 +854,7 @@
 			switch (event.key) {
 				case 'Escape':
 					// Progressive close - one thing at a time
-					if (contextMenuOpen) {
-						contextMenuStore.close();
-					} else if (exportDialogOpen) {
-						exportDialogOpen = false;
-					} else if (showKeyboardShortcuts) {
-						showKeyboardShortcuts = false;
-					} else if (hasAnySelection()) {
+					if (hasAnySelection()) {
 						triggerClearSelection();
 					} else if (simRunning) {
 						stopSimulation();

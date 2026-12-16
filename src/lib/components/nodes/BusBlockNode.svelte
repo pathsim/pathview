@@ -9,7 +9,7 @@
 	import { busCreatorSignals, busSelectorOptions } from '$lib/stores/busView.svelte';
 	import { selectedSignals } from '$lib/bus/expand';
 	import { renamedSignals, selectorUses } from '$lib/bus/rename';
-	import { confirmationStore } from '$lib/stores/confirmation';
+	import { confirmationStore } from '$lib/ui/confirmation';
 	import { portLabelsStore } from '$lib/stores/portLabels';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { busBlockDimensions } from '$lib/constants/dimensions';

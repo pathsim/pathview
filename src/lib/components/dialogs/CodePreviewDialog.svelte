@@ -4,7 +4,7 @@
 	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { loadCodeMirrorModules, createEditorExtensions } from '$lib/utils/codemirror';
-	import DialogShell from './shared/DialogShell.svelte';
+	import DialogShell from '$lib/ui/DialogShell.svelte';
 
 	interface Props {
 		open: boolean;

@@ -184,14 +184,6 @@ input[type="checkbox"]:focus-visible {
 	outline-offset: 2px;
 }
 
-/* Panel style (solid background) */
-.glass-panel {
-	background: var(--surface);
-	border: 1px solid var(--border);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-lg);
-}
-
 .icon-btn.ghost {
 	background: transparent;
 }
@@ -273,41 +265,6 @@ input[type="checkbox"]:focus-visible {
 
 .action-card:hover svg {
 	transform: scale(1.2);
-}
-
-/* Dialog backdrop */
-.dialog-backdrop {
-	position: fixed;
-	inset: 0;
-	background: rgba(0, 0, 0, 0.15);
-	backdrop-filter: blur(4px);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	z-index: var(--z-modal);
-}
-
-/* Nested dialogs skip tint to avoid compounding, but keep blur to hide modal underneath */
-.dialog-backdrop.nested {
-	background: transparent;
-}
-
-/* Dialog header — the panel-header strip with dialog corner rounding */
-.dialog-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	min-height: var(--header-height);
-	padding: 0 var(--space-md);
-	background: var(--surface-raised);
-	border-bottom: 1px solid var(--border);
-	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-	font-weight: 500;
-	font-size: var(--font-base);
-	color: var(--text-muted);
-	text-transform: uppercase;
-	letter-spacing: 0.5px;
-	flex-shrink: 0;
 }
 
 /* Properties dialog shared styles (Block/Event properties) */

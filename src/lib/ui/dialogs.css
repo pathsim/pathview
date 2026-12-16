@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: MIT */
+:root {
+	--dialog-tint: rgb(0 0 0 / 15%);
+	--dialog-blur: 4px;
+	--confirmation-width: 320px;
+	--menu-width: 160px;
+	--header-tracking: 0.5px;
+}
+
+.glass-panel {
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
+}
+
+.dialog-backdrop {
+	position: fixed;
+	inset: 0;
+	background: var(--dialog-tint);
+	backdrop-filter: blur(var(--dialog-blur));
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: var(--z-modal);
+}
+
+/* Nested dialogs skip tint to avoid compounding, but keep blur to hide modal underneath */
+.dialog-backdrop.nested {
+	background: transparent;
+}
+
+.dialog-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: var(--header-height);
+	padding: 0 var(--space-md);
+	background: var(--surface-raised);
+	border-bottom: 1px solid var(--border);
+	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+	font-weight: 500;
+	font-size: var(--font-base);
+	color: var(--text-muted);
+	text-transform: uppercase;
+	letter-spacing: var(--header-tracking);
+	flex-shrink: 0;
+}
+
+:where(.dialog-backdrop > [aria-modal]) {
+	max-width: calc(100dvw - 2 * var(--space-sm));
+}
+
+.dialog-backdrop > [aria-modal]:focus {
+	outline: none;
+}
