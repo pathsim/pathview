@@ -22,6 +22,12 @@
 	/* ===== TEXT (3-tier hierarchy) ===== */
 	--text: #f0f0f5;
 	--text-muted: #9898a8;
+	--link: #59b5f5;
+	--syntax-keyword: #f08a8a;
+	--syntax-type: #ffb74d;
+	--syntax-number: #4db6ac;
+	--syntax-string: #81c784;
+	--syntax-invalid: #923d9b;
 	--text-disabled: #505060;
 
 	/* ===== BORDERS (2-tier) ===== */
@@ -105,6 +111,11 @@
 	/* Text */
 	--text: #1a1a1f;
 	--text-muted: #626272;
+	--link: #0066ab;
+	--syntax-keyword: #aa3030;
+	--syntax-type: #884800;
+	--syntax-number: #006b63;
+	--syntax-string: #28652e;
 	--text-disabled: #909098;
 
 	/* Borders */
@@ -142,6 +153,7 @@
 
 [data-brand="fastsim"], [data-package="fastsim"] {
 	--accent: #d14129;
+	--link: #ff907a;
 	--accent-hover: #e04d35;
 	--accent-bg: rgba(209, 65, 41, 0.15);
 	--shadow-glow: 0 0 20px rgba(209, 65, 41, 0.25);
@@ -149,4 +161,5 @@
 
 [data-theme="light"]:is([data-brand="fastsim"], [data-package="fastsim"]) {
 	--accent-bg: rgba(209, 65, 41, 0.12);
+	--link: #a03220;
 }

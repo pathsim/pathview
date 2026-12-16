@@ -275,12 +275,6 @@ input[type="checkbox"]:focus-visible {
 	transform: scale(1.2);
 }
 
-/* Separator — hairline between page sections */
-.separator {
-	height: 1px;
-	background: var(--border);
-}
-
 /* Dialog backdrop */
 .dialog-backdrop {
 	position: fixed;
@@ -689,4 +683,3 @@ body.assembly-pending .svelte-flow__edge {
 		transform: scale(1);
 	}
 }
-

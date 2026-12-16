@@ -45,3 +45,9 @@
 	outline: 2px solid var(--accent);
 	outline-offset: 0;
 }
+
+/* A full-width rule stays within its scroll container. */
+.separator {
+	height: 1px;
+	background: var(--border);
+}

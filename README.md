@@ -80,7 +80,6 @@ src/
 │   │   ├── dialogs/       # Modal dialogs
 │   │   │   └── shared/    # Shared dialog components (ColorPicker, etc.)
 │   │   ├── edges/         # SvelteFlow edge components (ArrowEdge)
-│   │   ├── icons/         # Icon component (Icon.svelte)
 │   │   ├── nodes/         # Node components (BaseNode, EventNode, AnnotationNode, PlotPreview)
 │   │   └── panels/        # Side panels (Simulation, NodeLibrary, CodeEditor, Plot, Console, Events)
 │   ├── constants/         # Centralized constants (nodeTypes, layout, handles)
@@ -735,7 +734,7 @@ A block without inputs or without outputs, a source or a sink, is drawn as a pil
 - **Custom colors**: Right-click node → Properties → Color picker (12 colors available)
 - **Port colors**: `PORT_COLORS.default` (#969696 gray), customizable per-port
 
-Colors are CSS-driven - see `src/app.css` for variables and `src/lib/utils/colors.ts` for palettes.
+The editor vendors the `pathview` profile from [pathsim/ui](https://github.com/pathsim/ui) in `src/lib/ui`. The shared design tokens live in `tokens.css`. Editor-specific styles live in `src/app.css`.
 
 ### Port Labels
 
