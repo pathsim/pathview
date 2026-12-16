@@ -343,7 +343,6 @@
 	}
 
 
-	/* .panel-header comes from the app.css component library */
 
 	.panel-toolbar {
 		flex-shrink: 0;
@@ -400,5 +399,4 @@
 		flex-shrink: 0;
 	}
 
-	/* Uses global .icon-btn from app.css */
 </style>

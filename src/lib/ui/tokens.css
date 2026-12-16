@@ -96,6 +96,13 @@
 	--icon-xl: 24px;
 	--icon-button-size: 32px;
 	--header-height: 40px;
+	--header-tracking: 0.5px;
+	--pill-height: var(--space-xl);
+	--pill-surface: var(--surface-raised);
+	--control-inset: calc(var(--space-md) / 2);
+	--focus-width: 2px;
+	--focus-ring: 3px;
+	--radius-xs: 3px;
 	--sidebar-width: 220px;
 	--drawer-width: 300px;
 	--app-min-width: 280px;
@@ -158,6 +165,7 @@
 	--icon-xl: 18px;
 
 	--icon-button-size: 28px;
+	--pill-height: var(--icon-button-size);
 	--nav-padding: var(--space-md);
 }
 

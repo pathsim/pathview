@@ -151,7 +151,6 @@
 		border-bottom: none;
 	}
 
-	/* Typography from .section-label (app.css component library) */
 	.section-header {
 		color: var(--text-disabled);
 		margin-bottom: var(--space-sm);

@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import '$lib/ui/tokens.css';
 	import '$lib/ui/navigation.css';
-	import '$lib/ui/dialogs.css';
+	import '$lib/ui/editor.css';
 	import '../app.css';
 	import Tooltip from '$lib/ui/Tooltip.svelte';
 	import { BRAND } from '$lib/constants/brand';

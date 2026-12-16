@@ -1,0 +1,134 @@
+/* SPDX-License-Identifier: MIT */
+
+/* Keep native links, buttons and inputs for their keyboard behaviour. */
+.pill, .pill-input {
+	box-sizing: border-box;
+	font-size: var(--font-base);
+	padding: 0 var(--space-sm);
+	border-radius: var(--radius-lg);
+}
+
+.pill-input { height: var(--pill-height); }
+
+.pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-xs);
+	min-height: var(--pill-height);
+	line-height: 1;
+	border: 1px solid var(--border);
+	background: var(--pill-surface);
+	color: var(--text-muted);
+	text-decoration: none;
+	transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+/* Align the cap height of short labels with adjacent icons. */
+.pill > span { text-box: trim-both cap alphabetic; }
+.pill.mono { font-family: var(--font-mono); }
+.pill.small { --pill-height: var(--space-xl); font-size: var(--font-sm); }
+
+:where(a, button).pill { cursor: pointer; }
+:where(a, button).pill:where(:not(:disabled)):hover {
+	background: var(--surface-hover);
+	border-color: var(--border-focus);
+	color: var(--text);
+	text-decoration: none;
+}
+
+.pill:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
+	background: var(--accent-bg);
+	border-color: var(--accent);
+	color: var(--link);
+}
+
+.pill:focus-visible {
+	outline: var(--focus-width) solid var(--accent);
+	outline-offset: calc(-1 * var(--focus-width));
+}
+
+.action-card {
+	display: inline-grid;
+	justify-items: center;
+	align-content: start;
+	gap: var(--space-sm);
+	padding: calc(var(--space-md) / 2) var(--space-md);
+	border-radius: var(--radius-md);
+	font-size: var(--font-base);
+	font-weight: 500;
+	color: var(--text-muted);
+	text-decoration: none;
+}
+
+.action-card svg { color: var(--accent); }
+.action-card:is(:hover, :focus-visible) {
+	color: var(--text);
+	background: var(--surface-hover);
+	text-decoration: none;
+}
+
+.section-heading, .panel-header, .dialog-header {
+	color: var(--text-muted);
+	font-size: var(--font-base);
+	font-weight: 600;
+	letter-spacing: var(--header-tracking);
+	text-transform: uppercase;
+}
+
+.panel-header, .dialog-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--space-sm);
+	padding: var(--space-sm) var(--space-lg);
+	background: var(--surface-raised);
+	border-bottom: 1px solid var(--border);
+	flex-shrink: 0;
+}
+
+.card, .tile {
+	min-width: 0;
+	overflow: hidden;
+	background: var(--surface-raised);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	text-decoration: none;
+	transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.tile {
+	display: flex;
+	flex-direction: column;
+	background: var(--surface);
+	scroll-margin-top: var(--space-lg);
+}
+
+.elevated { box-shadow: var(--shadow-md); }
+.card.interactive { cursor: pointer; }
+
+:is(.tile, .card.interactive):is(:hover, :focus-within) {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 var(--focus-width) color-mix(in srgb, var(--accent) 25%, transparent);
+	text-decoration: none;
+}
+
+input, select, textarea {
+	min-width: 0;
+	max-width: 100%;
+	border-radius: var(--radius-md);
+	padding: var(--space-sm) var(--space-md);
+	background: var(--surface-raised);
+	color: var(--text);
+	font: var(--font-base) var(--font-ui);
+	border: 1px solid var(--border);
+	transition: border-color var(--transition-fast);
+}
+
+:is(input, select, textarea):hover { border-color: var(--border-focus); }
+:is(input, select, textarea):focus {
+	outline: none;
+	border-color: var(--accent);
+	box-shadow: 0 0 0 var(--focus-ring) var(--accent-bg);
+}
+input::placeholder { color: var(--text-muted); }

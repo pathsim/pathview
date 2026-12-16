@@ -1667,8 +1667,8 @@
 					<div class="header-tabs">
 						{#each resultPlots as plot, i}
 							<button
-								class="header-tab"
-								class:active={plotActiveTab === i}
+								class="pill small"
+								aria-pressed={plotActiveTab === i}
 								onclick={() => plotActiveTab = i}
 								title={plot.title}
 							>
@@ -1882,7 +1882,6 @@
 		z-index: -1;
 	}
 
-	/* Typography from .section-label (app.css component library) */
 	.recent-menu-header {
 		padding: 6px 10px 4px;
 		color: var(--text-disabled);
@@ -2097,45 +2096,6 @@
 		padding: var(--space-sm) var(--space-md);
 		font-size: 10px;
 		color: var(--text-disabled);
-	}
-
-	/* Header tabs for results panel - pill style matching breadcrumb */
-	.header-tabs {
-		display: flex;
-		gap: var(--space-xs);
-		margin-left: var(--space-sm);
-		margin-right: auto;
-		overflow-x: auto;
-	}
-
-	.header-tab {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		height: 24px;
-		padding: 0 10px;
-		font-size: 10px;
-		font-weight: 500;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		color: var(--text-muted);
-		cursor: pointer;
-		white-space: nowrap;
-		transition: all var(--transition-fast);
-		text-transform: none;
-	}
-
-	.header-tab:hover {
-		background: var(--surface-hover);
-		border-color: var(--border-focus);
-		color: var(--text);
-	}
-
-	.header-tab.active {
-		background: color-mix(in srgb, var(--accent) 15%, var(--surface));
-		border-color: var(--accent);
-		color: var(--accent);
 	}
 
 	.header-tab-title {
