@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/pathsim/ui",
-  "revision": "0edb7d106ddb81ed494210bbb4f5835053cd3094",
+  "revision": "c9881beda3beaa4a78dc636fa1dfb59af3cfd9d9",
   "profile": "pathview",
   "files": [
     "LICENSE-MIT",
@@ -9,6 +9,12 @@
     "theme.ts",
     "Icon.svelte",
     "Tooltip.svelte",
+    "dialogs.css",
+    "overlay.ts",
+    "DialogShell.svelte",
+    "ContextMenu.svelte",
+    "ConfirmationModal.svelte",
+    "confirmation.ts",
     "docstringHtml.ts"
   ]
 }

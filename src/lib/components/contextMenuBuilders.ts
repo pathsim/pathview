@@ -4,7 +4,7 @@
  */
 
 import { get } from 'svelte/store';
-import type { MenuItemType } from './ContextMenu.svelte';
+import type { MenuItemType } from '$lib/ui/ContextMenu.svelte';
 import type { ContextMenuTarget } from '$lib/stores/contextMenu';
 import { graphStore, ANNOTATION_FONT_SIZE } from '$lib/stores/graph';
 import { historyStore } from '$lib/stores/history';

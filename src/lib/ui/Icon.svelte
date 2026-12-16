@@ -416,6 +416,12 @@
 		<polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
 		<line x1="12" y1="22.08" x2="12" y2="12"/>
 	</svg>
+{:else if name === 'atom'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+		<ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(45 12 12)"/>
+		<ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(-45 12 12)"/>
+		<circle cx="12" cy="12" r="1" fill="currentColor"/>
+	</svg>
 {:else if name === 'flask'}
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 		<path d="M9 3h6"/>

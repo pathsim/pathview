@@ -102,6 +102,7 @@
 		let active = false;
 
 		function show() {
+			if (!active) document.addEventListener('keydown', dismiss);
 			active = true;
 			const options = typeof params === 'string' ? { text: params } : params;
 			if (options.text) showTooltip(options.text, node, options.position, options.shortcut, options.maxWidth);
@@ -109,7 +110,10 @@
 		}
 
 		function hide() {
-			if (active) hideTooltip();
+			if (active) {
+				document.removeEventListener('keydown', dismiss);
+				hideTooltip();
+			}
 			active = false;
 		}
 
@@ -125,7 +129,6 @@
 		node.addEventListener('mouseleave', hide);
 		node.addEventListener('focus', focus);
 		node.addEventListener('blur', hide);
-		node.addEventListener('keydown', dismiss);
 
 		return {
 			update(next: TooltipParams) {
@@ -137,7 +140,6 @@
 				node.removeEventListener('mouseleave', hide);
 				node.removeEventListener('focus', focus);
 				node.removeEventListener('blur', hide);
-				node.removeEventListener('keydown', dismiss);
 				hide();
 			}
 		};

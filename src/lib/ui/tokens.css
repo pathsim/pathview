@@ -39,6 +39,12 @@
 	--accent-hover: #0088E8;
 	--accent-bg: rgba(0, 112, 192, 0.15);
 
+	/* Diagram canvas and connections */
+	--grid-dot: #1a1a24;
+	--edge: #808090;
+	--port-signal: #64c8ff;
+	--port-control: #ffc864;
+
 	/* ===== STATUS ===== */
 	--success: #22c55e;
 	--success-bg: rgba(34, 197, 94, 0.1);
@@ -90,6 +96,8 @@
 	--icon-xl: 24px;
 	--icon-button-size: 32px;
 	--header-height: 40px;
+	--sidebar-width: 220px;
+	--drawer-width: 300px;
 	--app-min-width: 280px;
 	--nav-padding: var(--space-lg);
 
@@ -117,6 +125,8 @@
 	--syntax-number: #006b63;
 	--syntax-string: #28652e;
 	--text-disabled: #909098;
+
+	--grid-dot: #d8d8e0;
 
 	/* Borders */
 	--border: rgba(0, 0, 0, 0.10);

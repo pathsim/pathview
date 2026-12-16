@@ -3,7 +3,7 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { getBackendType } from '$lib/pyodide/backend';
-	import DialogShell from './shared/DialogShell.svelte';
+	import DialogShell from '$lib/ui/DialogShell.svelte';
 	import {
 		TOOLBOX_CATALOG,
 		performInstall,

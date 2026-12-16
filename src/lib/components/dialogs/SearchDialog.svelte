@@ -3,7 +3,7 @@
 	import { graphStore, type SearchableNode } from '$lib/stores/graph';
 	import { triggerFocusNode } from '$lib/stores/viewActions';
 	import Icon from '$lib/ui/Icon.svelte';
-	import DialogShell from './shared/DialogShell.svelte';
+	import DialogShell from '$lib/ui/DialogShell.svelte';
 
 	interface Props {
 		open: boolean;
@@ -13,7 +13,6 @@
 	let { open, onClose }: Props = $props();
 
 	let searchQuery = $state('');
-	let searchInput = $state<HTMLInputElement | undefined>(undefined);
 	let selectedIndex = $state(0);
 
 	// Get all nodes with path info (refreshed when dialog opens)
@@ -70,7 +69,6 @@
 		if (open) {
 			searchQuery = '';
 			selectedIndex = 0;
-			setTimeout(() => searchInput?.focus(), 50);
 		}
 	});
 
@@ -128,11 +126,10 @@
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
 <DialogShell
 	{open}
 	{onClose}
+	ariaLabel="Find block"
 	dataTour="dialog-search"
 	dialogClass="search-dialog glass-panel"
 	backdropFadeDuration={100}
@@ -140,14 +137,16 @@
 		<div class="search-container">
 				<span class="search-icon"><Icon name="search" size={14} /></span>
 				<input
-					bind:this={searchInput}
+					data-initial-focus
+					onkeydown={handleKeydown}
+					aria-label="Find block"
 					type="text"
 					placeholder="Find block..."
 					bind:value={searchQuery}
 					class="search-input"
 				/>
 				{#if searchQuery}
-					<button class="clear-btn" onclick={() => (searchQuery = '')}><Icon name="x" size={12} /></button>
+					<button class="clear-btn" aria-label="Clear search" onclick={() => (searchQuery = '')}><Icon name="x" size={12} /></button>
 				{/if}
 			</div>
 
