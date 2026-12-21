@@ -32,28 +32,16 @@ export function createPorts(
 	}));
 }
 
-/**
- * Get a subsystem node by following a path through the graph
- */
-export function getSubsystemByPath(
-	rootNodes: Map<string, NodeInstance>,
-	path: string[]
-): NodeInstance | null {
-	if (path.length === 0) return null;
-
-	let currentNodes = rootNodes;
-	let subsystem: NodeInstance | null = null;
-
-	for (let i = 0; i < path.length; i++) {
-		const node = currentNodes.get(path[i]);
-		if (!node || node.type !== NODE_TYPES.SUBSYSTEM) return null;
-		subsystem = node;
-		if (i < path.length - 1 && node.graph) {
-			currentNodes = new Map(node.graph.nodes.map((n) => [n.id, n]));
-		}
+/** Stop at the first missing level, so a stale path cannot resolve to a sibling. */
+export function subsystemsOnPath(nodes: NodeInstance[], path: string[]): NodeInstance[] {
+	const ancestors: NodeInstance[] = [];
+	for (const id of path) {
+		const node = nodes.find(n => n.id === id && n.type === NODE_TYPES.SUBSYSTEM);
+		if (!node?.graph) break;
+		ancestors.push(node);
+		nodes = node.graph.nodes;
 	}
-
-	return subsystem;
+	return ancestors;
 }
 
 /**
@@ -90,18 +78,18 @@ export function collectAllConnections(
 	}
 
 	// Recursively collect from subsystems
-	function collectFromNodes(nodes: NodeInstance[], parentPath: string[]) {
+	function collectFromNodes(nodes: NodeInstance[]) {
 		for (const node of nodes) {
 			if (node.type === NODE_TYPES.SUBSYSTEM && node.graph) {
 				for (const conn of node.graph.connections) {
 					result.push({ connection: conn, subsystemId: node.id });
 				}
-				collectFromNodes(node.graph.nodes, [...parentPath, node.id]);
+				collectFromNodes(node.graph.nodes);
 			}
 		}
 	}
 
-	collectFromNodes(rootNodes, []);
+	collectFromNodes(rootNodes);
 	return result;
 }
 
@@ -138,98 +126,34 @@ export function findParentSubsystem(nodes: NodeInstance[], interfaceId: string):
 	return null;
 }
 
-/**
- * Clone a node for paste/import operations
- * Creates a new node with regenerated IDs at the given position
- * Used by clipboard paste and file import to avoid ID conflicts
- *
- * @param node - The node to clone
- * @param position - Absolute position for the new node
- * @param newId - Optional ID to use (if not provided, generates one)
- * @returns New node with fresh IDs
- */
-export function cloneNodeForPaste(
-	node: NodeInstance,
-	position: { x: number; y: number },
-	newId?: string
-): NodeInstance {
-	const id = newId ?? generateId();
-
-	const newNode: NodeInstance = {
-		...node,
-		id,
-		position: { ...position },
-		inputs: node.inputs.map((port, index) => ({
-			...port,
-			id: `${id}-input-${index}`,
-			nodeId: id
-		})),
-		outputs: node.outputs.map((port, index) => ({
-			...port,
-			id: `${id}-output-${index}`,
-			nodeId: id
-		}))
+/** Cloning an entire selection remaps both ends of each wire together. */
+export function regenerateGraphIds(graph: SubsystemGraph): SubsystemGraph {
+	const ids = new Map<string, string>();
+	const nodes = graph.nodes.map(node => {
+		const clone = cloneNodeForPaste(node, node.position);
+		ids.set(node.id, clone.id);
+		return clone;
+	});
+	const connections = graph.connections.map(wire => ({
+		...wire,
+		id: generateId(),
+		sourceNodeId: ids.get(wire.sourceNodeId) ?? wire.sourceNodeId,
+		targetNodeId: ids.get(wire.targetNodeId) ?? wire.targetNodeId,
+		waypoints: wire.waypoints?.map(point => ({ ...point, id: generateId() }))
+	}));
+	return {
+		nodes, connections,
+		events: graph.events?.map(event => ({ ...event, id: generateId() })),
+		annotations: graph.annotations?.map(note => ({ ...note, id: generateId() }))
 	};
-
-	// Recursively regenerate IDs in subsystem graphs
-	if (newNode.graph) {
-		newNode.graph = regenerateGraphIds(newNode.graph);
-	}
-
-	return newNode;
 }
 
-/**
- * Recursively regenerate all IDs in a subsystem graph
- * Handles nested subsystems at any depth
- */
-export function regenerateGraphIds(graph: SubsystemGraph): SubsystemGraph {
-	const idMap = new Map<string, string>();
-
-	// First pass: generate new IDs for all nodes
-	const newNodes = graph.nodes.map(node => {
-		const newId = generateId();
-		idMap.set(node.id, newId);
-
-		const newNode: NodeInstance = {
-			...node,
-			id: newId,
-			inputs: node.inputs.map((p, i) => ({ ...p, id: `${newId}-input-${i}`, nodeId: newId })),
-			outputs: node.outputs.map((p, i) => ({ ...p, id: `${newId}-output-${i}`, nodeId: newId }))
-		};
-
-		// Recursively handle nested subsystems
-		if (newNode.graph) {
-			newNode.graph = regenerateGraphIds(newNode.graph);
-		}
-
-		return newNode;
-	});
-
-	// Remap connections
-	const newConnections = graph.connections.map(c => ({
-		...c,
-		id: generateId(),
-		sourceNodeId: idMap.get(c.sourceNodeId) || c.sourceNodeId,
-		targetNodeId: idMap.get(c.targetNodeId) || c.targetNodeId
-	}));
-
-	// Regenerate event IDs
-	const newEvents = graph.events?.map(e => ({
-		...e,
-		id: generateId()
-	}));
-
-	// Regenerate annotation IDs
-	const newAnnotations = graph.annotations?.map(a => ({
-		...a,
-		id: generateId()
-	}));
-
+export function cloneNodeForPaste(node: NodeInstance, position: NodeInstance['position']): NodeInstance {
+	const id = generateId();
 	return {
-		nodes: newNodes,
-		connections: newConnections,
-		events: newEvents,
-		annotations: newAnnotations
+		...node, id, position: { ...position },
+		inputs: node.inputs.map((p, i) => ({ ...p, id: `${id}-input-${i}`, nodeId: id })),
+		outputs: node.outputs.map((p, i) => ({ ...p, id: `${id}-output-${i}`, nodeId: id })),
+		...(node.graph && { graph: regenerateGraphIds(node.graph) })
 	};
 }

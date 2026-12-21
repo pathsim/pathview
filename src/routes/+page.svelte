@@ -12,10 +12,9 @@
 	import { EXAMPLES, DEFAULT_EXAMPLE } from '$lib/constants/examples';
 	import { themeStore } from '$lib/stores/theme';
 	import ThemeToggle from '$lib/ui/ThemeToggle.svelte';
-	import { AUTOSAVE_KEY, kvGet, hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
-	import { loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile } from '$lib/schema/fileOps';
+	import { hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
+	import { loadGraphFile, readAutoSave, restoreAutoSave, listRecentFiles, openRecentFile } from '$lib/schema/fileOps';
 	import type { GraphFile } from '$lib/nodes/types';
-	import { triggerFitView } from '$lib/stores/viewActions';
 	import { consoleStore } from '$lib/stores/console';
 
 	// Deep links (?model= / ?modelgh=) and explicit backend overrides
@@ -52,10 +51,7 @@
 	async function handleOpenRecent(id: string) {
 		// The click is the user gesture for the permission re-prompt. Toolbox
 		// install stays deferred — no backend runs here; the editor catches up.
-		const result = await openRecentFile(id, {
-			deferToolboxInstall: true,
-			backendReady: new Promise(() => {})
-		});
+		const result = await openRecentFile(id, { deferToolboxInstall: true });
 		if (result.success && result.type === 'model') {
 			void goto(editorHref);
 		} else {
@@ -80,26 +76,17 @@
 
 		void (async () => {
 			try {
-				const snapshot = await kvGet<GraphFile>(AUTOSAVE_KEY);
-				if (snapshot?.version && snapshot.graph?.nodes?.length) {
-					// Never-resolving gate keeps the toolbox install (needs the
-					// Python backend) deferred; missing blocks render as
-					// placeholders in the preview and upgrade in the editor.
-					await loadGraphFile(snapshot, { deferToolboxInstall: true, backendReady: new Promise(() => {}) });
-					// Re-attach the session's file reference (name + handle):
-					// clicking through to the editor skips the restore prompt
-					// (graph already populated), so this is where Save gets its
-					// target back.
-					await restoreFileRef(snapshot.metadata?.name !== 'Autosave' ? snapshot.metadata?.name : undefined);
+				const snapshot = await readAutoSave();
+				if (snapshot) {
+					await restoreAutoSave(snapshot, { deferToolboxInstall: true });
 					preview = 'session';
 				} else {
 					const res = await fetch(`${base}/examples/${DEFAULT_EXAMPLE.filename}`);
 					if (!res.ok) throw new Error(`HTTP ${res.status}`);
 					const file = (await res.json()) as GraphFile;
-					await loadGraphFile(file, { deferToolboxInstall: true, backendReady: new Promise(() => {}) });
+					await loadGraphFile(file, { deferToolboxInstall: true });
 					preview = 'example';
 				}
-				setTimeout(() => triggerFitView(), 150);
 			} catch (e) {
 				console.warn('[landing] hero preview load failed:', e);
 				preview = 'example';

@@ -1,125 +1,89 @@
-/**
- * Graph store - Connection operations
- */
-
 import { get } from 'svelte/store';
 import type { Connection, Waypoint } from '$lib/types/nodes';
-import {
-	rootNodes,
-	rootConnections,
-	generateId,
-	getCurrentGraph,
-	updateCurrentConnections
-} from './state';
-import { queueAddConnection, queueRemoveConnection } from '$lib/pyodide/mutationQueue';
+import { currentNodes, currentConnections, currentPath, rootGraph, updateCurrentGraph } from './state';
+import { collectAllConnections, generateId } from './helpers';
+import { queueAddConnection } from '$lib/pyodide/mutationQueue';
+import { nodeRegistry } from '$lib/nodes/registry';
+import { analyzeBuses, busWiringProblem, containsBuses } from '$lib/bus/expand';
+import { addPort } from './ports';
+import { remapConnections } from './remapConnections';
 
-/**
- * Add a connection between two ports
- */
+/** Validate the final destination before extending any variable ports. */
 export function addConnection(
 	sourceNodeId: string,
 	sourcePortIndex: number,
 	targetNodeId: string,
 	targetPortIndex: number
 ): Connection | null {
-	const currentGraph = getCurrentGraph();
-	const sourceNode = currentGraph.nodes.get(sourceNodeId);
-	const targetNode = currentGraph.nodes.get(targetNodeId);
+	const nodes = get(currentNodes);
+	const source = nodes.get(sourceNodeId);
+	const target = nodes.get(targetNodeId);
+	if (!source || !target || !Number.isInteger(sourcePortIndex) || !Number.isInteger(targetPortIndex)) return null;
+	if (!source.outputs[sourcePortIndex] || !target.inputs[targetPortIndex]) return null;
 
-	if (!sourceNode || !targetNode) {
-		console.error('Invalid node IDs for connection');
-		return null;
-	}
-
-	if (sourcePortIndex >= sourceNode.outputs.length || targetPortIndex >= targetNode.inputs.length) {
-		console.error('Invalid port indices for connection');
-		return null;
-	}
-
-	// Check if target port already has a connection
-	const connections = currentGraph.connections;
-	const portOccupied = connections.some(
-		c => c.targetNodeId === targetNodeId && c.targetPortIndex === targetPortIndex
-	);
-
-	if (portOccupied) {
-		console.warn('Target port already has a connection');
-		return null;
-	}
-
-	const connection: Connection = {
-		id: generateId(),
-		sourceNodeId,
-		sourcePortIndex,
-		targetNodeId,
-		targetPortIndex
-	};
-
-	updateCurrentConnections(c => [...c, connection]);
-
-	// Queue mutation for runtime graph changes (no-op if no simulation active)
-	queueAddConnection(connection, sourceNode, targetNode);
-
-	return connection;
-}
-
-/**
- * Remove a connection
- */
-export function removeConnection(id: string): void {
-	queueRemoveConnection(id);
-	updateCurrentConnections(c => c.filter(conn => conn.id !== id));
-}
-
-/**
- * Get all connections recursively (for code generation)
- */
-export function getAllConnections(): { connection: Connection; subsystemId?: string }[] {
-	const all: { connection: Connection; subsystemId?: string }[] = [];
-
-	// Root connections
-	for (const conn of get(rootConnections)) {
-		all.push({ connection: conn });
-	}
-
-	// Collect from subsystems
-	const collectConnections = (nodes: Map<string, unknown> | unknown[], parentId?: string) => {
-		const nodeList = nodes instanceof Map ? Array.from(nodes.values()) : nodes;
-		for (const node of nodeList as { id: string; graph?: { connections: Connection[]; nodes: unknown[] } }[]) {
-			if (node.graph) {
-				for (const conn of node.graph.connections) {
-					all.push({ connection: conn, subsystemId: node.id });
-				}
-				collectConnections(node.graph.nodes, node.id);
-			}
+	const occupied = new Set(get(currentConnections)
+		.filter(c => c.targetNodeId === targetNodeId)
+		.map(c => c.targetPortIndex));
+	if (occupied.has(targetPortIndex)) {
+		targetPortIndex = target.inputs.findIndex((_, i) => !occupied.has(i));
+		if (targetPortIndex === -1) {
+			if (nodeRegistry.get(target.type)?.ports.inputPolicy !== 'variable') return null;
+			targetPortIndex = target.inputs.length;
 		}
-	};
-	collectConnections(get(rootNodes));
+	}
 
-	return all;
+	const root = get(rootGraph);
+	if (containsBuses(root.nodes)) {
+		const analysis = analyzeBuses(root.nodes, root.connections);
+		const level = analysis.levelAt(get(currentPath));
+		if (!level || busWiringProblem(analysis, level, sourceNodeId, sourcePortIndex, targetNodeId, targetPortIndex)) {
+			return null;
+		}
+	}
+
+	const wire = { id: generateId(), sourceNodeId, sourcePortIndex, targetNodeId, targetPortIndex };
+	if (targetPortIndex === target.inputs.length) {
+		if (!addPort(targetNodeId, 'input', wire)) return null;
+	} else {
+		updateCurrentGraph(graph => ({ ...graph, connections: [...graph.connections, wire] }));
+	}
+	queueAddConnection(wire, source, target);
+	return wire;
 }
 
-/**
- * Update waypoints for a connection
- */
+function editConnection(id: string, edit: (c: Connection) => Connection | null): void {
+	updateCurrentGraph(graph => {
+		const connections = remapConnections(graph.connections, c => c.id === id ? edit(c) : c);
+		return graph.connections === connections ? graph : { ...graph, connections };
+	});
+}
+
+export function removeConnection(id: string): void {
+	editConnection(id, () => null);
+}
+
+export function getAllConnections(): { connection: Connection; subsystemId?: string }[] {
+	const { connections, nodes } = get(rootGraph);
+	return collectAllConnections(connections, nodes);
+}
+
 export function updateConnectionWaypoints(id: string, waypoints: Waypoint[]): void {
-	updateCurrentConnections((connections) =>
-		connections.map((c) => (c.id === id ? { ...c, waypoints } : c))
-	);
+	editConnection(id, c => {
+		if (waypoints.length) return { ...c, waypoints };
+		if (!c.waypoints?.length) return c;
+		const next = { ...c };
+		delete next.waypoints;
+		return next;
+	});
 }
 
-/**
- * Set the label of a connection; empty text removes it
- */
 export function updateConnectionLabel(id: string, label: string): void {
 	const text = label.trim();
-	updateCurrentConnections((connections) =>
-		connections.map((c) => {
-			if (c.id !== id) return c;
-			const next = { ...c };
-			if (text) next.label = text;
-			else delete next.label;
-			return next;
-		})
-	);
+	editConnection(id, c => {
+		if ((c.label ?? '') === text) return c;
+		const next = { ...c };
+		if (text) next.label = text;
+		else delete next.label;
+		return next;
+	});
 }

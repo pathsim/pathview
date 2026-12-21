@@ -3,46 +3,25 @@
  */
 
 import { get } from 'svelte/store';
-import type { NodeInstance, Connection, Annotation } from '$lib/nodes/types';
+import type { NodeInstance, SubsystemGraph } from '$lib/nodes/types';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { applyPortLabelSync } from './ports';
 import { withPortStructure } from '$lib/nodes/ports';
 import { registryVersion } from '$lib/nodes/registry';
-import {
-	rootNodes,
-	rootConnections,
-	rootAnnotations,
-	currentPath,
-	getSubsystemByPath,
-	selectedNodeIds,
-	type SearchableNode
-} from './state';
+import { subsystemsOnPath } from './helpers';
+import { rootGraph, currentPath, selectedNodeIds, type SearchableNode } from './state';
 
-/**
- * Clear the entire graph
- */
 export function clear(): void {
-	rootNodes.set(new Map());
-	rootConnections.set([]);
-	rootAnnotations.set(new Map());
-	currentPath.set([]);
-	selectedNodeIds.set(new Set());
+	fromJSON({ nodes: [], connections: [] });
 }
 
-/**
- * Get current state as JSON-serializable object (nested structure)
- */
-export function toJSON(): { nodes: NodeInstance[]; connections: Connection[]; annotations: Annotation[] } {
-	return {
-		nodes: Array.from(get(rootNodes).values()),
-		connections: get(rootConnections),
-		annotations: Array.from(get(rootAnnotations).values())
-	};
+export function toJSON(): Required<SubsystemGraph> {
+	return get(rootGraph);
 }
 
 /**
  * Walk a node list (recursing into Subsystem.graph) and apply port-label
- * sync to every label-driven block (Scope, Spectrum, Adder, …) so port
+ * sync to every label-driven block (Scope, Spectrum, Adder, etc.) so port
  * names match the loaded `labels` / `operations` params. Without this,
  * nodes loaded from disk keep whatever names happened to be saved and
  * only re-sync after the next param edit.
@@ -66,37 +45,28 @@ function syncPortLabelsRecursively(nodes: NodeInstance[]): NodeInstance[] {
  * shown (see `loadGraphFile`)
  */
 registryVersion.subscribe(() => {
-	rootNodes.update((nodes) => {
-		let changed = false;
-		const filled = new Map<string, NodeInstance>();
-		for (const [id, node] of nodes) {
-			const next = withPortStructure(node);
-			changed ||= next !== node;
-			filled.set(id, next);
-		}
-		return changed ? filled : nodes;
-	});
+	const graph = get(rootGraph);
+	const nodes = graph.nodes.map(withPortStructure);
+	if (nodes.some((node, i) => node !== graph.nodes[i])) rootGraph.set({ ...graph, nodes });
 });
 
-/**
- * Load state from JSON
- */
-export function fromJSON(
-	nodeList: NodeInstance[],
-	connectionList: Connection[],
-	annotationList?: Annotation[],
-	path: string[] = []
-): void {
-	if (!nodeList || !Array.isArray(nodeList)) {
-		rootNodes.set(new Map());
-	} else {
-		const synced = syncPortLabelsRecursively(nodeList.map(withPortStructure));
-		rootNodes.set(new Map(synced.map(n => [n.id, n])));
-	}
-	rootConnections.set(connectionList || []);
-	rootAnnotations.set(new Map((annotationList || []).map(a => [a.id, a])));
+export function fromJSON(graph: SubsystemGraph, path: string[] = []): void {
+	const nodes = syncPortLabelsRecursively(graph.nodes.map(withPortStructure));
+	replaceGraph({
+		nodes,
+		connections: graph.connections,
+		annotations: graph.annotations ?? [],
+		events: graph.events ?? []
+	}, path);
+}
+
+/** History already contains normalized ports, including any manual labels. */
+export function replaceGraph(snapshot: Required<SubsystemGraph>, path: string[]): void {
+	rootGraph.set(snapshot);
 	// An undo can remove the subsystem currently being viewed.
-	currentPath.set(getSubsystemByPath(path)?.graph ? path : []);
+	const next = subsystemsOnPath(snapshot.nodes, path).length === path.length ? path : [];
+	// Replaying a snapshot at the same level must not reset the routing scene.
+	if (next !== get(currentPath)) currentPath.set(next);
 	selectedNodeIds.set(new Set());
 }
 
@@ -134,7 +104,6 @@ export function getAllNodesWithPaths(): SearchableNode[] {
 		}
 	};
 
-	collectNodes(Array.from(get(rootNodes).values()), [], ['Root']);
+	collectNodes(get(rootGraph).nodes, [], ['Root']);
 	return results;
 }
-

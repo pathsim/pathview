@@ -19,14 +19,14 @@ const labeled = (nodeId: string, direction: 'input' | 'output', labels: string[]
 /** A Splitter with outputs out_0, out_1 wired to two scopes, the second output renamed */
 function splitter(outputs = labeled('sp', 'output', ['out_0', 'out_1'])) {
 	outputs[1] = { ...outputs[1], name: 'bypass' };
-	graphStore.fromJSON(
-		[
+	graphStore.fromJSON({
+		nodes: [
 			node('sp', 'Splitter', labeled('sp', 'input', ['in']), outputs),
 			node('a', 'Scope', createPorts('a', 'input', [{ name: 'in 0' }]), []),
 			node('b', 'Scope', createPorts('b', 'input', [{ name: 'in 0' }]), [])
 		],
-		[wire('sp', 0, 'a', 0), wire('sp', 1, 'b', 0)]
-	);
+		connections: [wire('sp', 0, 'a', 0), wire('sp', 1, 'b', 0)]
+	});
 }
 const level = () => graphAt([]);
 const sp = () => level().nodes.find((n) => n.id === 'sp')!;

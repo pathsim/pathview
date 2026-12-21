@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import { createGraphFile, loadGraphFile } from '$lib/schema/fileOps';
-import { eventStore } from '$lib/stores/events';
 import { graphStore } from '$lib/stores/graph';
 import { historyStore } from '$lib/stores/history';
 import { toAnnotationNode, toEventNode } from './flowConverters';
@@ -10,7 +9,6 @@ import { commitPositions } from './positions';
 afterEach(() => {
 	historyStore.clear();
 	graphStore.clear();
-	eventStore.clear();
 });
 
 describe.each(['root', 'subsystem'])('mixed moves in the %s', level => {
@@ -22,16 +20,15 @@ describe.each(['root', 'subsystem'])('mixed moves in the %s', level => {
 		const nested = level === 'subsystem';
 		if (nested) {
 			const graph = { nodes: [block, other], connections: [], events: [event], annotations: [note] };
-			graphStore.fromJSON([{ ...block, type: 'Subsystem', id: 'sub', graph }], []);
+			graphStore.fromJSON({ nodes: [{ ...block, type: 'Subsystem', id: 'sub', graph }], connections: [] });
 			graphStore.drillDown('sub');
 		} else {
-			graphStore.fromJSON([block, other], [], [note]);
-			eventStore.fromJSON([event]);
+			graphStore.fromJSON({ nodes: [block, other], connections: [], annotations: [note], events: [event] });
 		}
 
 		const positions = () => {
 			const root = graphStore.toJSON();
-			const graph = nested ? root.nodes[0].graph! : { ...root, events: eventStore.toJSON() };
+			const graph = nested ? root.nodes[0].graph! : root;
 			return [...graph.nodes, ...graph.events!, ...graph.annotations!].map(item => item.position);
 		};
 		const before = positions();
@@ -67,7 +64,7 @@ it('returns to the root when undo removes the open subsystem', () => {
 		id: 'sub', type: 'Subsystem', name: 'sub', params: {}, inputs: [], outputs: [],
 		position: { x: 0, y: 0 }, graph: { nodes: [], connections: [], events: [], annotations: [] }
 	};
-	historyStore.mutate(() => graphStore.fromJSON([sub], []));
+	historyStore.mutate(() => graphStore.fromJSON({ nodes: [sub], connections: [] }));
 	graphStore.drillDown(sub.id);
 	historyStore.undo();
 	expect(graphStore.isAtRoot()).toBe(true);

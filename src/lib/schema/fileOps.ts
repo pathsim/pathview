@@ -16,7 +16,7 @@ import { ALL_COMPONENT_EXTENSIONS, COMPONENT_VERSION } from '$lib/types/componen
 import { cleanNodeForExport } from './cleanParams';
 import { migrateGraphFile } from './migrate';
 import { graphStore, cloneNodeForPaste } from '$lib/stores/graph';
-import { eventStore } from '$lib/stores/events';
+import { model, hasModelContent } from '$lib/stores/model';
 import { settingsStore } from '$lib/stores/settings';
 import { codeContextStore } from '$lib/stores/codeContext';
 import { consoleStore } from '$lib/stores/console';
@@ -39,7 +39,7 @@ import {
 	LAST_FILE_KEY,
 	kvDelete,
 	kvGet,
-	kvHas,
+	hasFileSystemAccess,
 	kvSet,
 	recentIdFor,
 	recentsAdd,
@@ -62,13 +62,6 @@ let currentFileHandle: FileSystemFileHandle | null = null;
 const currentFileNameStore = writable<string | null>(null);
 
 /**
- * Check if File System Access API is available
- */
-export function hasFileSystemAccess(): boolean {
-	return 'showSaveFilePicker' in window && 'showOpenFilePicker' in window;
-}
-
-/**
  * Current file name store (for reactive UI updates)
  */
 export const currentFileName = { subscribe: currentFileNameStore.subscribe };
@@ -77,9 +70,7 @@ export const currentFileName = { subscribe: currentFileNameStore.subscribe };
  * Get current file name (for display purposes)
  */
 export function getCurrentFileName(): string | null {
-	let name: string | null = null;
-	currentFileNameStore.subscribe(n => name = n)();
-	return name;
+	return get(currentFileNameStore);
 }
 
 /**
@@ -111,7 +102,7 @@ function persistFileRef(): void {
  * `fallbackName` (e.g. the snapshot's metadata name) applies when no
  * reference was persisted. No-op when nothing is known.
  */
-export async function restoreFileRef(fallbackName?: string): Promise<void> {
+async function restoreFileRef(fallbackName?: string): Promise<void> {
 	try {
 		const ref = await kvGet<{ name: string | null; handle?: FileSystemFileHandle }>(LAST_FILE_KEY);
 		const name = ref?.name || fallbackName;
@@ -128,12 +119,9 @@ export async function restoreFileRef(fallbackName?: string): Promise<void> {
  * Create a GraphFile object from current state
  */
 export function createGraphFile(name?: string): GraphFile {
-	const { nodes, connections, annotations } = graphStore.toJSON();
-	const events = eventStore.toJSON();
-	const settings = settingsStore.get();
-	const code = codeContextStore.getCode();
+	const { nodes, connections, annotations, events, settings, code } = get(model);
 
-	// Clean params from all nodes (remove internal UI params, empty values, dead params)
+	// Preserve layout parameters and omit empty or obsolete block parameters.
 	const cleanedNodes = nodes.map(n => cleanNodeForExport(n));
 
 	// Clean empty strings to null in settings so they round-trip correctly
@@ -220,7 +208,7 @@ async function installRequiredToolboxes(reqs: ToolboxRequirement[]): Promise<voi
  */
 export async function loadGraphFile(
 	file: GraphFile,
-	options: { deferToolboxInstall?: boolean; backendReady?: Promise<unknown> } = {}
+	options: ImportOptions = {}
 ): Promise<void> {
 	// Migrate old format if needed
 	file = migrateGraphFile(file);
@@ -235,7 +223,6 @@ export async function loadGraphFile(
 	// Clear previous state and wait for UI to update
 	// This ensures FlowCanvas sees empty state before new data arrives
 	graphStore.clear();
-	eventStore.clear();
 	consoleStore.clear();
 	await tick();
 
@@ -244,16 +231,12 @@ export async function loadGraphFile(
 	// registered render as (missing) placeholders and upgrade themselves
 	// reactively via `registryVersion` once `installRequiredToolboxes`
 	// (below) completes.
-	graphStore.fromJSON(
-		file.graph?.nodes || [],
-		file.graph?.connections || [],
-		file.graph?.annotations || []
-	);
-
-	// Load events
-	if (file.events && file.events.length > 0) {
-		eventStore.fromJSON(file.events);
-	}
+	graphStore.fromJSON({
+		nodes: file.graph?.nodes ?? [],
+		connections: file.graph?.connections ?? [],
+		annotations: file.graph?.annotations,
+		events: file.events
+	});
 
 	// Load code context
 	if (file.codeContext?.code) {
@@ -297,22 +280,14 @@ export async function loadGraphFile(
 	// has no requiredToolboxes — old / hand-edited files). In defer mode this
 	// runs in the background after `backendReady` resolves, so the graph
 	// shows up before Pyodide is even initialised.
-	const installAndWarn = async (): Promise<void> => {
-		if (file.requiredToolboxes && file.requiredToolboxes.length > 0) {
-			await installRequiredToolboxes(file.requiredToolboxes);
-		}
-		const unknownTypes = validateNodeTypes(file.graph?.nodes || []);
-		if (unknownTypes.length > 0) {
-			consoleStore.warn(
-				`[toolbox] unknown block types in this file: ${unknownTypes.join(', ')}. They will render as placeholders.`
-			);
-		}
-	};
+	const installAndWarn = () => installModelToolboxes(file.graph?.nodes ?? [], file.requiredToolboxes ?? []);
 
 	if (options.deferToolboxInstall) {
+		// The landing preview has no backend. The editor installs on entry.
+		if (!options.backendReady) return;
 		void (async () => {
 			try {
-				if (options.backendReady) await options.backendReady;
+				await options.backendReady;
 				await installAndWarn();
 			} catch (e) {
 				const msg = e instanceof Error ? e.message : String(e);
@@ -330,12 +305,16 @@ export async function loadGraphFile(
  *
  * Used by the editor when it mounts with a pre-populated graph (SPA
  * navigation from the landing page, whose preview loads files with the
- * toolbox install deferred forever — no backend runs there).
+ * toolbox install deferred — no backend runs there).
  */
 export async function installToolboxesForCurrentGraph(): Promise<void> {
 	const { nodes } = graphStore.toJSON();
 	if (nodes.length === 0) return;
-	await installRequiredToolboxes(collectRequiredToolboxes(nodes));
+	await installModelToolboxes(nodes, collectRequiredToolboxes(nodes));
+}
+
+async function installModelToolboxes(nodes: NodeInstance[], requirements: ToolboxRequirement[]): Promise<void> {
+	if (requirements.length) await installRequiredToolboxes(requirements);
 	const unknownTypes = validateNodeTypes(nodes);
 	if (unknownTypes.length > 0) {
 		consoleStore.warn(
@@ -348,7 +327,7 @@ export async function installToolboxesForCurrentGraph(): Promise<void> {
  * Save autosave snapshot to IndexedDB. Async because IDB is async; callers
  * fire-and-forget unless they need to chain off completion.
  */
-export async function autoSave(): Promise<void> {
+async function autoSave(): Promise<void> {
 	try {
 		// Keep the working file's name in the snapshot so a restored session
 		// suggests it again ('Autosave' only for never-saved graphs).
@@ -362,7 +341,7 @@ export async function autoSave(): Promise<void> {
 /**
  * Debounced autosave - saves after a short delay to batch rapid changes
  */
-export function debouncedAutoSave(delayMs: number = 500): void {
+function debouncedAutoSave(delayMs: number = 500): void {
 	if (autosaveDebounceTimer) {
 		clearTimeout(autosaveDebounceTimer);
 	}
@@ -394,45 +373,26 @@ async function migrateLegacyAutosave(): Promise<GraphFile | null> {
 	}
 }
 
-/**
- * Load autosave snapshot from IDB (with one-time localStorage migration)
- */
-export async function loadAutoSave(): Promise<boolean> {
+export async function readAutoSave(): Promise<GraphFile | null> {
 	try {
-		let file = await kvGet<GraphFile>(AUTOSAVE_KEY);
-		if (!file) file = (await migrateLegacyAutosave()) ?? undefined;
-		if (!file) return false;
-
-		if (!file.version || !file.graph) {
-			await clearAutoSave();
-			return false;
-		}
-
-		await loadGraphFile(file);
-		await restoreFileRef(file.metadata?.name !== 'Autosave' ? file.metadata?.name : undefined);
-		return true;
+		const file = await kvGet<GraphFile>(AUTOSAVE_KEY) ?? await migrateLegacyAutosave();
+		return file?.version && file.graph && hasModelContent(file) ? file : null;
 	} catch (error) {
-		console.warn('Failed to restore autosave, clearing:', error);
-		await clearAutoSave();
-		return false;
+		consoleStore.warn(`Could not read the previous session: ${error}`);
+		return null;
 	}
 }
 
-/**
- * Clear autosave
- */
-export async function clearAutoSave(): Promise<void> {
-	await kvDelete(AUTOSAVE_KEY);
-	localStorage.removeItem(LEGACY_STORAGE_KEY);
+export async function restoreAutoSave(file: GraphFile, options: ImportOptions = {}): Promise<void> {
+	await loadGraphFile(file, options);
+	await restoreFileRef(file.metadata?.name !== 'Autosave' ? file.metadata?.name : undefined);
 }
 
-/**
- * Check if autosave exists (migrates legacy localStorage entry on the way)
- */
-export async function hasAutoSave(): Promise<boolean> {
-	if (await kvHas(AUTOSAVE_KEY)) return true;
-	const migrated = await migrateLegacyAutosave();
-	return migrated !== null;
+export async function clearAutoSave(): Promise<void> {
+	if (autosaveDebounceTimer) clearTimeout(autosaveDebounceTimer);
+	autosaveDebounceTimer = null;
+	await kvDelete(AUTOSAVE_KEY);
+	localStorage.removeItem(LEGACY_STORAGE_KEY);
 }
 
 /**
@@ -524,7 +484,6 @@ export function newGraph(): void {
 	resetSimulation(); // Fire and forget - synchronous part stops immediately
 
 	graphStore.clear();
-	eventStore.clear();
 	codeContextStore.clear();
 	consoleStore.clear();
 	settingsStore.reset();
@@ -538,10 +497,25 @@ export function newGraph(): void {
  * Returns cleanup function
  */
 export function setupAutoSave(intervalMs: number = 30000): () => void {
+	let initialized = false;
+	const unsubscribe = model.subscribe(() => {
+		if (initialized) debouncedAutoSave();
+	});
+	initialized = true;
+	// The interval is a backup during continuous edits. Never overwrite an
+	// unconfirmed restore with an unchanged, empty editor on startup.
 	const timer = setInterval(() => {
-		void autoSave();
+		if (autosaveDebounceTimer) void autoSave();
 	}, intervalMs);
-	return () => clearInterval(timer);
+	return () => {
+		unsubscribe();
+		clearInterval(timer);
+		if (autosaveDebounceTimer) {
+			clearTimeout(autosaveDebounceTimer);
+			autosaveDebounceTimer = null;
+			void autoSave();
+		}
+	};
 }
 
 // =============================================================================
@@ -562,12 +536,7 @@ export interface ImportOptions {
 	position?: Position; // Where to place components (ignored for models)
 	fileHandle?: FileSystemFileHandle; // For native file picker (enables Save)
 	fileName?: string; // Display name (for URL imports or fallback)
-	// When true, the toolbox install step (which requires Pyodide) is fired
-	// off in the background — the graph fills immediately and (missing)
-	// blocks upgrade themselves via `registryVersion` once their toolbox
-	// registers. Used by the URL-param load on app start, where Pyodide may
-	// still be initialising. The deferred install awaits `backendReady`
-	// first, so it's safe to pass a not-yet-ready promise.
+	// Previews skip installation. URL imports defer it until the backend is ready.
 	deferToolboxInstall?: boolean;
 	backendReady?: Promise<unknown>;
 }
@@ -687,13 +656,7 @@ async function importComponent(
 	// Clone node with new IDs (handles subsystem graph regeneration automatically)
 	const newNode = withPortStructure(cloneNodeForPaste(node, position));
 
-	// Clear selection and add node
-	historyStore.mutate(() => {
-		graphStore.clearSelection();
-		eventStore.clearSelection();
-		graphStore.pasteNodes([newNode], []);
-	});
-
+	historyStore.mutate(() => graphStore.pasteGraph({ nodes: [newNode], connections: [] }));
 	return [newNode.id];
 }
 
@@ -704,10 +667,7 @@ async function importModel(
 	componentFile: ComponentFile,
 	options: ImportOptions
 ): Promise<ImportResult> {
-	// Check if we need to confirm with user
-	const nodeCount = get(graphStore.nodesArray).length;
-
-	if (nodeCount > 0) {
+	if (hasModelContent()) {
 		const confirmed = await confirmationStore.show({
 			title: 'Unsaved Changes',
 			message: 'Opening this file will discard your current work. Continue?',
@@ -739,10 +699,7 @@ async function importModel(
 		requiredToolboxes: content.requiredToolboxes
 	};
 
-	await loadGraphFile(graphFile, {
-		deferToolboxInstall: options.deferToolboxInstall,
-		backendReady: options.backendReady
-	});
+	await loadGraphFile(graphFile, options);
 
 	// Update current file tracking
 	currentFileHandle = options.fileHandle || null;

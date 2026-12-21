@@ -1,227 +1,105 @@
-/**
- * Graph store - Port management operations
- */
-
-import { get } from 'svelte/store';
-import type { NodeInstance, PortInstance, Connection } from '$lib/nodes/types';
+import type { NodeInstance, PortInstance, PortDirection, Connection, SubsystemGraph } from '$lib/nodes/types';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { getPortLabelConfigs } from '$lib/nodes/uiConfig';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { PORT_COLORS } from '$lib/utils/colors';
 import { PORT_NAME, HANDLE_ID } from '$lib/constants/handles';
-import {
-	rootNodes,
-	currentPath,
-	getCurrentGraph,
-	updateSubsystemGraph,
-	updateNodeById,
-	updateCurrentNodesAndConnections,
-	graphAt,
-	updateNodesAndConnectionsAt
-} from './state';
-import { queueRemoveConnection } from '$lib/pyodide/mutationQueue';
+import { graphAt, nodeOwner, updateGraphAt, updateItem } from './state';
 import type { IntrospectedPorts } from '$lib/toolbox/installer';
 import { createPorts } from './helpers';
+import { remapConnections } from './remapConnections';
 
-type PortDirection = 'input' | 'output';
+function opposite(direction: PortDirection): PortDirection {
+	return direction === 'input' ? 'output' : 'input';
+}
 
-/**
- * Get port configuration based on direction
- */
 function getPortConfig(direction: PortDirection) {
 	return {
 		portsKey: direction === 'input' ? 'inputs' : 'outputs',
-		oppositeKey: direction === 'input' ? 'outputs' : 'inputs',
 		minKey: direction === 'input' ? 'minInputs' : 'minOutputs',
-		policyKey: direction === 'input' ? 'inputPolicy' : 'outputPolicy',
-		connectionKey: direction === 'input' ? 'targetNodeId' : 'sourceNodeId',
-		connectionIndexKey: direction === 'input' ? 'targetPortIndex' : 'sourcePortIndex',
-		defaultName: direction === 'input' ? 'in' : 'out'
+		policyKey: direction === 'input' ? 'inputPolicy' : 'outputPolicy'
 	} as const;
 }
 
-/**
- * Update parent subsystem when modifying Interface node ports
- * For Interface: input ↔ output mapping is inverted
- */
-function updateParentSubsystem(
-	parentPath: string[],
-	parentId: string,
-	updater: (parent: NodeInstance) => NodeInstance
-): void {
-	const updateParentNodes = (nodes: Map<string, NodeInstance>) => {
-		const parent = nodes.get(parentId);
-		if (!parent) return nodes;
-
-		const newMap = new Map(nodes);
-		newMap.set(parentId, updater(parent));
-		return newMap;
-	};
-
-	if (parentPath.length === 0) {
-		rootNodes.update(updateParentNodes);
-	} else {
-		updateSubsystemGraph(parentPath, graph => ({
-			...graph,
-			nodes: Array.from(
-				updateParentNodes(new Map(graph.nodes.map(n => [n.id, n]))).values()
-			)
-		}));
-	}
+function portOwner(nodeId: string, direction: PortDirection) {
+	const owner = nodeOwner(nodeId);
+	if (!owner) return;
+	return { ...owner, direction: owner.reversed ? opposite(direction) : direction };
 }
 
-/**
- * Internal: Add a port to a node
- * @param syncFollowUp - If true, this is a follow-up call from syncPorts logic (prevents recursion)
- */
-function addPort(nodeId: string, direction: PortDirection, syncFollowUp = false): boolean {
-	const currentGraph = getCurrentGraph();
-	const node = currentGraph.nodes.get(nodeId);
-	if (!node) return false;
-
-	const config = getPortConfig(direction);
-	const path = get(currentPath);
-
-	// Interface node: add port to parent Subsystem instead (inverted direction)
-	if (node.type === NODE_TYPES.INTERFACE && path.length > 0) {
-		const parentId = path[path.length - 1];
-		const parentPath = path.slice(0, -1);
-
-		// Interface input → parent output, Interface output → parent input
-		const parentPortsKey = config.oppositeKey;
-		const parentDirection = direction === 'input' ? 'output' : 'input';
-
-		updateParentSubsystem(parentPath, parentId, parent => {
-			const ports = parent[parentPortsKey] as PortInstance[];
-			const index = ports.length;
-			return {
-				...parent,
-				[parentPortsKey]: [
-					...ports,
-					{
-						id: HANDLE_ID[parentDirection](parentId, index),
-						nodeId: parentId,
-						name: PORT_NAME[parentDirection](index),
-						direction: parentDirection,
-						index,
-						color: PORT_COLORS.default
-					} as PortInstance
-				]
-			};
-		});
-		return true;
-	}
-
-	// Normal node: only variable ports are added by the user
-	const typeDef = nodeRegistry.get(node.type);
-	if (typeDef && typeDef.ports[config.policyKey] !== 'variable') return false;
-	const currentPorts = node[config.portsKey] as PortInstance[];
-
-	// Create new port
-	const index = currentPorts.length;
-	const portDef = typeDef?.ports[config.portsKey]?.[index];
-	const newPort: PortInstance = {
-		id: HANDLE_ID[direction](nodeId, index),
-		nodeId,
-		name: portDef?.name || PORT_NAME[direction](index),
-		direction,
-		index,
-		color: portDef?.color || PORT_COLORS.default
+/** A connection dropped on a full input can add a variable port and its wire in one edit. */
+export function addPort(nodeId: string, direction: PortDirection, wire?: Connection): boolean {
+	const owner = portOwner(nodeId, direction);
+	if (!owner) return false;
+	const { node, path, reversed } = owner;
+	const definition = nodeRegistry.get(node.type)?.ports;
+	const append = (current: NodeInstance, side: PortDirection) => {
+		const { portsKey, policyKey } = getPortConfig(side);
+		if (definition && definition[policyKey] !== 'variable') return current;
+		const ports = current[portsKey];
+		const index = ports.length;
+		const def = definition?.[portsKey][index];
+		const port: PortInstance = {
+			id: HANDLE_ID[side](current.id, index),
+			nodeId: current.id,
+			name: def?.name || PORT_NAME[side](index),
+			direction: side,
+			index,
+			color: def?.color || PORT_COLORS.default
+		};
+		return { ...current, [portsKey]: [...ports, port] };
 	};
 
-	updateNodeById(nodeId, n => ({
-		...n,
-		[config.portsKey]: [...(n[config.portsKey] as PortInstance[]), newPort]
-	}));
+	let updated = append(node, owner.direction);
+	if (updated === node) return false;
+	if (owner.direction === 'input' && definition?.syncPorts) updated = append(updated, 'output');
 
-	// Sync outputs to match inputs for parallel-path blocks
-	if (!syncFollowUp && direction === 'input' && typeDef?.ports.syncPorts) {
-		addPort(nodeId, 'output', true);
+	function connect(graph: SubsystemGraph): SubsystemGraph {
+		return wire ? { ...graph, connections: [...graph.connections, wire] } : graph;
 	}
-
+	if (reversed && updated.graph) updated = { ...updated, graph: connect(updated.graph) };
+	updateGraphAt(path, graph => ({
+		...(reversed ? graph : connect(graph)),
+		nodes: graph.nodes.map(n => n === node ? updated : n)
+	}));
 	return true;
 }
 
-/**
- * Internal: Remove the last port from a node
- * @param syncFollowUp - If true, this is a follow-up call from syncPorts logic (prevents recursion)
- */
-function removePort(nodeId: string, direction: PortDirection, syncFollowUp = false): boolean {
-	const currentGraph = getCurrentGraph();
-	const node = currentGraph.nodes.get(nodeId);
-	if (!node) return false;
+/** A subsystem port and the opposite Interface port are the same endpoint. */
+function removePort(nodeId: string, direction: PortDirection): boolean {
+	const owner = portOwner(nodeId, direction);
+	if (!owner) return false;
+	const { node, path } = owner;
+	const definition = nodeRegistry.get(node.type)?.ports;
+	const { portsKey, minKey, policyKey } = getPortConfig(owner.direction);
+	if (definition && definition[policyKey] !== 'variable') return false;
+	if (node[portsKey].length <= (definition?.[minKey] ?? 1)) return false;
 
-	const config = getPortConfig(direction);
-	const typeDef = nodeRegistry.get(node.type);
-	const minPorts = typeDef?.ports[config.minKey] ?? 1;
-	const currentPorts = node[config.portsKey] as PortInstance[];
+	const updated = { ...node, [portsKey]: node[portsKey].slice(0, -1) };
+	if (owner.direction === 'input' && definition?.syncPorts && node.outputs.length > definition.minOutputs) {
+		updated.outputs = node.outputs.slice(0, -1);
+	}
 
-	if (currentPorts.length <= minPorts) return false;
-
-	const path = get(currentPath);
-
-	// Interface node: also remove port from parent Subsystem (inverted direction)
-	if (node.type === NODE_TYPES.INTERFACE && path.length > 0) {
-		const parentId = path[path.length - 1];
-		const parentPath = path.slice(0, -1);
-		const parentPortsKey = config.oppositeKey;
-
-		updateParentSubsystem(parentPath, parentId, parent => {
-			const ports = parent[parentPortsKey] as PortInstance[];
-			if (ports.length === 0) return parent;
-			return {
-				...parent,
-				[parentPortsKey]: ports.slice(0, -1)
-			};
+	const prune = (connections: Connection[], id: string, inputs: number, outputs: number) =>
+		remapConnections(connections, c => {
+			if (c.targetNodeId === id && c.targetPortIndex >= inputs) return null;
+			if (c.sourceNodeId === id && c.sourcePortIndex >= outputs) return null;
+			return c;
 		});
-		// Fall through to also update the Interface node itself
+
+	const inner = node.graph;
+	const iface = inner?.nodes.find(n => n.type === NODE_TYPES.INTERFACE);
+	if (inner && iface) {
+		updated.graph = {
+			...inner,
+			connections: prune(inner.connections, iface.id, updated.outputs.length, updated.inputs.length)
+		};
 	}
-
-	// Remove port and affected connections
-	const removedIndex = currentPorts.length - 1;
-
-	// Queue removal of connections affected by port removal
-	const graph = getCurrentGraph();
-	for (const c of graph.connections) {
-		const isAffected = config.connectionKey === 'targetNodeId'
-			? c.targetNodeId === nodeId && c.targetPortIndex >= removedIndex
-			: c.sourceNodeId === nodeId && c.sourcePortIndex >= removedIndex;
-		if (isAffected) {
-			queueRemoveConnection(c.id);
-		}
-	}
-
-	updateCurrentNodesAndConnections(
-		// Map updater for nodes (root)
-		nodes => {
-			const n = nodes.get(nodeId);
-			if (!n) return nodes;
-			const newMap = new Map(nodes);
-			newMap.set(nodeId, {
-				...n,
-				[config.portsKey]: (n[config.portsKey] as PortInstance[]).slice(0, -1)
-			});
-			return newMap;
-		},
-		// Array updater for nodes (subsystem)
-		nodes => nodes.map(n =>
-			n.id === nodeId
-				? { ...n, [config.portsKey]: (n[config.portsKey] as PortInstance[]).slice(0, -1) }
-				: n
-		),
-		// Connection updater - remove connections to/from the removed port
-		conns => conns.filter(c => {
-			const connNodeId = c[config.connectionKey];
-			const connIndex = c[config.connectionIndexKey];
-			return !(connNodeId === nodeId && connIndex >= removedIndex);
-		})
-	);
-
-	// Sync outputs to match inputs for parallel-path blocks
-	if (!syncFollowUp && direction === 'input' && typeDef?.ports.syncPorts) {
-		removePort(nodeId, 'output', true);
-	}
-
+	updateGraphAt(path, graph => ({
+		...graph,
+		nodes: graph.nodes.map(n => n === node ? updated : n),
+		connections: prune(graph.connections, node.id, updated.inputs.length, updated.outputs.length)
+	}));
 	return true;
 }
 
@@ -276,20 +154,11 @@ export function setDerivedPorts(path: string[], nodeId: string, ports: Introspec
 		}
 		return result;
 	};
-	for (const c of level.connections) {
-		if (follow(c) === null) queueRemoveConnection(c.id);
-	}
-
-	const update = (n: NodeInstance) => ({ ...n, inputs: inputs.ports, outputs: outputs.ports });
-	updateNodesAndConnectionsAt(
-		path,
-		(nodes) => {
-			const n = nodes.get(nodeId);
-			return n ? new Map(nodes).set(nodeId, update(n)) : nodes;
-		},
-		(nodes) => nodes.map((n) => (n.id === nodeId ? update(n) : n)),
-		(conns) => conns.map(follow).filter((c): c is Connection => c !== null)
-	);
+	updateGraphAt(path, graph => ({
+		...graph,
+		nodes: graph.nodes.map(n => n.id === nodeId ? { ...n, inputs: inputs.ports, outputs: outputs.ports } : n),
+		connections: remapConnections(graph.connections, follow)
+	}));
 }
 
 // ==================== PUBLIC API ====================
@@ -354,14 +223,7 @@ function parsePythonList(value: unknown): string[] | null {
 	return null;
 }
 
-/**
- * Pure helper: return a node with port names synced to its label-driven
- * params (Scope.labels, Adder.operations, …). Used by both the live
- * updateNodeParams path (via syncPortNamesFromLabels) and the model-load
- * path (which walks the loaded node tree and applies it recursively
- * before nodes hit the store). Returns the same node reference if no
- * changes were needed so callers can short-circuit.
- */
+/** Synchronize label-driven ports both on load and on parameter edits. */
 export function applyPortLabelSync(node: NodeInstance): NodeInstance {
 	let result = node;
 	for (const config of getPortLabelConfigs(node.type)) {
@@ -383,65 +245,18 @@ export function applyPortLabelSync(node: NodeInstance): NodeInstance {
 	return result;
 }
 
-/**
- * Sync port names from a labels parameter value (live path: writes back to
- * the store). Used by updateNodeParams when a label-driven param changes.
- */
-export function syncPortNamesFromLabels(
-	nodeId: string,
-	_labelsValue: unknown,
-	_direction: 'input' | 'output',
-	_parser?: (value: unknown) => string[] | null
-): void {
-	const currentGraph = getCurrentGraph();
-	const node = currentGraph.nodes.get(nodeId);
-	if (!node) return;
-	const updated = applyPortLabelSync(node);
-	if (updated !== node) {
-		updateNodeById(nodeId, () => updated);
-	}
-}
-
-/**
- * Rename a single port. For regular nodes this writes the new name into
- * `node.{inputs|outputs}[index].name`. For Interface nodes, port names are
- * derived from the parent Subsystem at read time, so we write to the parent
- * instead (with the direction flipped, because Interface input ↔ Subsystem
- * output).
- */
 export function updateNodePortName(
 	nodeId: string,
 	direction: PortDirection,
 	index: number,
 	name: string
 ): void {
-	const currentGraph = getCurrentGraph();
-	const node = currentGraph.nodes.get(nodeId);
-	if (!node) return;
-
-	const path = get(currentPath);
-
-	if (node.type === NODE_TYPES.INTERFACE && path.length > 0) {
-		const parentId = path[path.length - 1];
-		const parentPath = path.slice(0, -1);
-		const parentPortsKey = direction === 'input' ? 'outputs' : 'inputs';
-
-		updateParentSubsystem(parentPath, parentId, (parent) => {
-			const ports = parent[parentPortsKey] as PortInstance[];
-			if (index < 0 || index >= ports.length) return parent;
-			if (ports[index].name === name) return parent;
-			const newPorts = ports.map((p, i) => (i === index ? { ...p, name } : p));
-			return { ...parent, [parentPortsKey]: newPorts };
-		});
-		return;
-	}
-
-	updateNodeById(nodeId, (n) => {
-		const portsKey = direction === 'input' ? 'inputs' : 'outputs';
-		const ports = n[portsKey] as PortInstance[];
-		if (index < 0 || index >= ports.length) return n;
-		if (ports[index].name === name) return n;
-		const newPorts = ports.map((p, i) => (i === index ? { ...p, name } : p));
-		return { ...n, [portsKey]: newPorts };
-	});
+	const owner = portOwner(nodeId, direction);
+	if (!owner) return;
+	const { portsKey } = getPortConfig(owner.direction);
+	updateItem('nodes', owner.node.id, node => {
+		const ports = node[portsKey];
+		if (!ports[index] || ports[index].name === name) return node;
+		return { ...node, [portsKey]: ports.map((port, i) => i === index ? { ...port, name } : port) };
+	}, owner.path);
 }

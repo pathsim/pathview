@@ -4,27 +4,22 @@
  */
 
 import { writable, get } from 'svelte/store';
-import type { NodeInstance, Connection, Annotation } from '$lib/nodes/types';
+import type { SubsystemGraph } from '$lib/nodes/types';
 import { withPortStructure } from '$lib/nodes/ports';
-import type { EventInstance } from '$lib/events/types';
 import type { Position } from '$lib/types';
-import { graphStore, cloneNodeForPaste } from '$lib/stores/graph';
+import { graphStore, regenerateGraphIds } from '$lib/stores/graph';
 import { eventStore } from '$lib/stores/events';
 import { historyStore } from '$lib/stores/history';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
-import { generateId } from '$lib/stores/utils';
+import { DUPLICATE_OFFSET } from '$lib/constants/layout';
+import { graphAt } from './graph/state';
 import { validateNodeTypes } from '$lib/schema/fileOps';
 import { nodeRegistry } from '$lib/nodes';
 import { GRID_SIZE } from '$lib/constants/grid';
 
 // ==================== TYPES ====================
 
-interface ClipboardContent {
-	nodes: NodeInstance[];
-	connections: Connection[];
-	events: EventInstance[];
-	annotations: Annotation[];
-	// Center of the copied selection (for positioning on paste)
+interface ClipboardContent extends Required<SubsystemGraph> {
 	center: Position;
 }
 
@@ -151,251 +146,84 @@ async function readFromSystemClipboard(): Promise<ClipboardContent | null> {
 
 // ==================== MAIN FUNCTIONS ====================
 
-/**
- * Copy selected nodes, events, and annotations to clipboard (in-memory + system)
- */
+function selectedGraph(): Required<SubsystemGraph> | null {
+	const ids = get(graphStore.selectedNodeIds);
+	const graph = graphAt(graphStore.getCurrentPath());
+	const nodes = graph.nodes.filter(node => ids.has(node.id) && node.type !== NODE_TYPES.INTERFACE);
+	const events = graph.events?.filter(event => ids.has(event.id)) ?? [];
+	const annotations = graph.annotations?.filter(note => ids.has(note.id)) ?? [];
+	if (!nodes.length && !events.length && !annotations.length) return null;
+	const blocks = new Set(nodes.map(node => node.id));
+	const connections = graph.connections.filter(wire =>
+		blocks.has(wire.sourceNodeId) && blocks.has(wire.targetNodeId)
+	);
+	return { nodes, connections, events, annotations };
+}
+
 async function copySelection(action: 'copy' | 'cut'): Promise<boolean> {
-	const selectedNodeIds = get(graphStore.selectedNodeIds);
-	const selectedEventIds = get(eventStore.selectedEventIds);
-
-	const nodesMap = get(graphStore.nodes);
-	const connections = get(graphStore.connections);
-	const copiedAnnotations: Annotation[] = [];
-	const copiedNodes: NodeInstance[] = [];
-	const actualNodeIds = new Set<string>();
-	for (const id of selectedNodeIds) {
-		const annotation = graphStore.getAnnotation(id);
-		if (annotation) {
-			copiedAnnotations.push(structuredClone(annotation));
-			continue;
-		}
-		const node = nodesMap.get(id);
-		if (node && node.type !== NODE_TYPES.INTERFACE) {
-			copiedNodes.push(structuredClone(node));
-			actualNodeIds.add(id);
-		}
-	}
-
-	// Find connections where BOTH source and target are in the selection
-	const copiedConnections: Connection[] = [];
-	for (const conn of connections) {
-		if (actualNodeIds.has(conn.sourceNodeId) && actualNodeIds.has(conn.targetNodeId)) {
-			copiedConnections.push(structuredClone(conn));
-		}
-	}
-
-	const atRoot = graphStore.isAtRoot();
-	const copiedEvents: EventInstance[] = [];
-	for (const id of selectedEventIds) {
-		const event = atRoot ? eventStore.getEvent(id) : graphStore.getSubsystemEvent(id);
-		if (event) copiedEvents.push(structuredClone(event));
-	}
-
-	if (!copiedNodes.length && !copiedEvents.length && !copiedAnnotations.length) return false;
-
-	// Calculate center of all copied items
-	const allItems = [
-		...copiedNodes.map(n => ({ position: n.position })),
-		...copiedEvents.map(e => ({ position: e.position })),
-		...copiedAnnotations.map(a => ({ position: a.position }))
-	];
-	const center = calculateCenter(allItems);
-
-	const content: ClipboardContent = {
-		nodes: copiedNodes,
-		connections: copiedConnections,
-		events: copiedEvents,
-		annotations: copiedAnnotations,
-		center
-	};
-
-	// Store in memory (always works)
+	const graph = selectedGraph();
+	if (!graph) return false;
+	const center = calculateCenter([...graph.nodes, ...graph.events, ...graph.annotations]);
+	const content = { ...structuredClone(graph), center };
 	clipboard.set(content);
 
-	// Finish the edit in the current graph before yielding to selection or navigation changes.
+	// Complete the edit before yielding to a selection or navigation change.
 	if (action === 'cut') {
 		historyStore.mutate(() => {
-			for (const node of copiedNodes) graphStore.removeNode(node.id);
-			for (const annotation of copiedAnnotations) graphStore.removeAnnotation(annotation.id);
-			for (const event of copiedEvents) {
-				if (atRoot) eventStore.removeEvent(event.id);
-				else graphStore.removeSubsystemEvent(event.id);
-			}
+			for (const node of graph.nodes) graphStore.removeNode(node.id);
+			for (const note of graph.annotations) graphStore.removeAnnotation(note.id);
+			for (const event of graph.events) eventStore.removeEvent(event.id);
 		});
 	}
-
-	// Also write to system clipboard (best effort, for cross-instance paste)
 	await writeToSystemClipboard(content);
-
 	return true;
 }
 
-/**
- * Paste clipboard contents at target position
- * Tries system clipboard first (enables cross-instance paste), falls back to in-memory
- * @param targetPosition - Position to center the pasted items at (flow coordinates)
- * @returns IDs of pasted nodes, events, and annotations
- */
-async function paste(targetPosition: Position): Promise<{ nodeIds: string[]; eventIds: string[]; annotationIds: string[] }> {
-	// Try system clipboard first (enables cross-instance paste)
-	let content = await readFromSystemClipboard();
-
-	// Fall back to in-memory clipboard
-	if (!content) {
-		content = get(clipboard);
+function insert(graph: SubsystemGraph, move: (position: Position) => Position) {
+	const copy = regenerateGraphIds(structuredClone(graph));
+	const { nodes, connections, events = [], annotations = [] } = copy;
+	for (const item of [...nodes, ...events, ...annotations]) item.position = move(item.position);
+	for (const wire of connections) {
+		for (const point of wire.waypoints ?? []) point.position = move(point.position);
 	}
+	copy.nodes = nodes.map(withPortStructure);
+	historyStore.mutate(() => graphStore.pasteGraph(copy));
+	return {
+		nodeIds: nodes.map(node => node.id),
+		eventIds: events.map(event => event.id),
+		annotationIds: annotations.map(note => note.id)
+	};
+}
 
-	// Ensure annotations array exists (backward compatibility)
-	if (!content?.annotations) {
-		content = content ? { ...content, annotations: [] } : null;
-	}
+function duplicate(): void {
+	const graph = selectedGraph();
+	if (!graph) return;
+	insert(graph, p => ({ x: p.x + DUPLICATE_OFFSET.x, y: p.y + DUPLICATE_OFFSET.y }));
+}
 
-	if (!content || (content.nodes.length === 0 && content.events.length === 0 && content.annotations.length === 0)) {
+async function paste(targetPosition: Position) {
+	// Navigation and document loads replace the path. Do not apply a delayed read
+	// to a different graph from the one where the user requested the paste.
+	const path = graphStore.getCurrentPath();
+	const content = await readFromSystemClipboard() ?? get(clipboard);
+	if (!content || path !== graphStore.getCurrentPath()) {
 		return { nodeIds: [], eventIds: [], annotationIds: [] };
 	}
-
-	// Validate node types and filter out unknown types (for cross-instance paste safety)
-	const invalidTypes = validateNodeTypes(content.nodes);
-	if (invalidTypes.length > 0) {
+	const { center, events, annotations = [] } = content;
+	let { nodes, connections } = content;
+	const invalidTypes = validateNodeTypes(nodes);
+	if (invalidTypes.length) {
 		console.warn(`Clipboard paste: skipping unknown block types: ${invalidTypes.join(', ')}`);
-
-		// Filter out nodes with unknown types (keep subsystems, interfaces, and registered types)
-		const validNodes = content.nodes.filter(n =>
-			n.type === NODE_TYPES.SUBSYSTEM ||
-			n.type === NODE_TYPES.INTERFACE ||
-			nodeRegistry.has(n.type)
-		);
-
-		// Get IDs of valid nodes for connection filtering
-		const validNodeIds = new Set(validNodes.map(n => n.id));
-
-		// Filter connections to only include those between valid nodes
-		const validConnections = content.connections.filter(c =>
-			validNodeIds.has(c.sourceNodeId) && validNodeIds.has(c.targetNodeId)
-		);
-
-		content = {
-			...content,
-			nodes: validNodes,
-			connections: validConnections
-		};
-
-		// If all nodes were filtered out, check if there's still something to paste
-		if (content.nodes.length === 0 && content.events.length === 0 && content.annotations.length === 0) {
-			return { nodeIds: [], eventIds: [], annotationIds: [] };
-		}
+		nodes = nodes.filter(node => node.type === NODE_TYPES.SUBSYSTEM || nodeRegistry.has(node.type));
+		const ids = new Set(nodes.map(node => node.id));
+		connections = connections.filter(wire => ids.has(wire.sourceNodeId) && ids.has(wire.targetNodeId));
 	}
 
-	return historyStore.mutate(() => {
-		// Snap target position to grid
-		const snappedTarget = snapToGrid(targetPosition);
-
-		// Calculate offset from original center to snapped target position
-		const offset = {
-			x: snappedTarget.x - content.center.x,
-			y: snappedTarget.y - content.center.y
-		};
-
-		// Map from old node ID to new node ID (needed for connection remapping)
-		const nodeIdMap = new Map<string, string>();
-		const nodesToPaste: NodeInstance[] = [];
-
-		// Prepare nodes with new IDs and offset positions (snapped to grid)
-		for (const node of content.nodes) {
-			const newId = generateId();
-			nodeIdMap.set(node.id, newId);
-
-			const newPosition = snapToGrid({
-				x: node.position.x + offset.x,
-				y: node.position.y + offset.y
-			});
-
-			// Use shared utility for node cloning (handles subsystem ID regeneration)
-			const newNode = withPortStructure(cloneNodeForPaste(node, newPosition, newId));
-			nodesToPaste.push(newNode);
-		}
-
-		// Prepare connections with remapped IDs
-		const connectionsToPaste: Connection[] = [];
-		for (const conn of content.connections) {
-			const newSourceId = nodeIdMap.get(conn.sourceNodeId);
-			const newTargetId = nodeIdMap.get(conn.targetNodeId);
-
-			if (newSourceId && newTargetId) {
-				connectionsToPaste.push({
-					id: generateId(),
-					sourceNodeId: newSourceId,
-					sourcePortIndex: conn.sourcePortIndex,
-					targetNodeId: newTargetId,
-					targetPortIndex: conn.targetPortIndex,
-					...(conn.label ? { label: conn.label } : {})
-				});
-			}
-		}
-
-		// Clear selection before paste
-		graphStore.clearSelection();
-		eventStore.clearSelection();
-
-		// Paste nodes and connections using graphStore
-		const nodeIds = graphStore.pasteNodes(nodesToPaste, connectionsToPaste);
-
-		// Paste events
-		const eventIds: string[] = [];
-		for (const event of content.events) {
-			const newPosition = snapToGrid({
-				x: event.position.x + offset.x,
-				y: event.position.y + offset.y
-			});
-
-			if (graphStore.isAtRoot()) {
-				// Add event at root level
-				const newEvent = eventStore.addEvent(event.type, newPosition, event.name);
-				if (newEvent) {
-					// Copy params and color
-					if (Object.keys(event.params).length > 0) {
-						eventStore.updateEventParams(newEvent.id, event.params);
-					}
-					if (event.color) {
-						eventStore.updateEventColor(newEvent.id, event.color);
-					}
-					eventIds.push(newEvent.id);
-					eventStore.selectEvent(newEvent.id, true);
-				}
-			} else {
-				// Add event to subsystem
-				const newId = generateId();
-				const newEvent: EventInstance = {
-					...event,
-					id: newId,
-					position: newPosition
-				};
-				graphStore.addSubsystemEvent(newEvent);
-				eventIds.push(newId);
-			}
-		}
-
-		// Paste annotations
-		const annotationIds: string[] = [];
-		for (const annotation of content.annotations) {
-			const newPosition = snapToGrid({
-				x: annotation.position.x + offset.x,
-				y: annotation.position.y + offset.y
-			});
-
-			const newId = graphStore.addAnnotation(newPosition);
-			graphStore.updateAnnotation(newId, {
-				content: annotation.content,
-				width: annotation.width,
-				height: annotation.height,
-				color: annotation.color,
-				fontSize: annotation.fontSize
-			});
-			annotationIds.push(newId);
-		}
-
-		return { nodeIds, eventIds, annotationIds };
-	});
+	const target = snapToGrid(targetPosition);
+	return insert({ nodes, connections, events, annotations }, p => snapToGrid({
+		x: p.x + target.x - center.x,
+		y: p.y + target.y - center.y
+	}));
 }
 
 /**
@@ -432,6 +260,7 @@ export const clipboardStore = {
 	copy: () => copySelection('copy'),
 	cut: () => copySelection('cut'),
 	paste,
+	duplicate,
 	hasContent,
 	clear,
 	getSummary

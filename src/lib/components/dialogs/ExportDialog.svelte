@@ -1,8 +1,5 @@
 <script lang="ts">
-	import { graphStore } from '$lib/stores/graph';
-	import { eventStore } from '$lib/stores/events';
-	import { settingsStore } from '$lib/stores/settings';
-	import { codeContextStore } from '$lib/stores/codeContext';
+	import { model } from '$lib/stores/model';
 	import { exportToPython } from '$lib/pyodide/pathsimRunner';
 	import CodePreviewDialog from './CodePreviewDialog.svelte';
 
@@ -13,16 +10,11 @@
 
 	let { open = false, onClose }: Props = $props();
 
-	const code = $derived(open ? generateCode() : '');
-
-	function generateCode(): string {
-		const { nodes, connections } = graphStore.toJSON();
-		const settings = settingsStore.get();
-		const codeContext = codeContextStore.getCode();
-		const events = eventStore.toJSON();
-
-		return exportToPython(nodes, connections, settings, codeContext, events);
-	}
+	const code = $derived.by(() => {
+		if (!open) return '';
+		const { nodes, connections, events, settings, code } = $model;
+		return exportToPython(nodes, connections, settings, code, events);
+	});
 </script>
 
 <CodePreviewDialog

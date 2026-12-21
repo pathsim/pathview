@@ -1,33 +1,14 @@
 <script module lang="ts">
-	import type { PortInfo } from '$lib/stores/routing';
-
-	// Module-level drag state - persists across component recreation
-	interface DragState {
-		edgeId: string;
-		waypointId: string;
-		lastSnappedPos: { x: number; y: number };
-		getPortInfo: (nodeId: string, portIndex: number, isOutput: boolean) => PortInfo | null;
-		cleanup: () => void;
-	}
-
-	let activeDrag: DragState | null = null;
-
-	// Reactive view of the drag for rendering
+	// The rendered edge can be recreated while the document handles the drag.
 	const dragView = $state<{ edgeId: string | null; waypointId: string | null }>({
 		edgeId: null,
 		waypointId: null
 	});
-
-	function setActiveDrag(drag: DragState | null): void {
-		activeDrag = drag;
-		dragView.edgeId = drag?.edgeId ?? null;
-		dragView.waypointId = drag?.waypointId ?? null;
-	}
 </script>
 
 <script lang="ts">
 	import { BaseEdge, EdgeLabel, getSmoothStepPath, type EdgeProps, Position } from '@xyflow/svelte';
-	import { routingStore } from '$lib/stores/routing';
+	import { routingStore, type PortInfo } from '$lib/stores/routing';
 	import { graphStore } from '$lib/stores/graph';
 	import { edgeHighlights } from '$lib/stores/edgeHighlight';
 	import { inlineEdit, editInline } from '$lib/stores/inlineEdit.svelte';
@@ -114,56 +95,60 @@
 		};
 	}
 
-	// Drag a waypoint using document-level handlers and the module drag state
-	function startWaypointDrag(waypointId: string, startPos: { x: number; y: number }) {
+	function startWaypointDrag(
+		startPos: { x: number; y: number },
+		target: { waypointId: string } | { insertIndex: number }
+	) {
+		if (dragView.edgeId !== null) return;
+		dragView.edgeId = id;
+		dragView.waypointId = 'waypointId' in target ? target.waypointId : null;
+		let lastPosition = startPos;
+		historyStore.beginDrag();
+
 		const onMove = (e: PointerEvent) => {
-			if (!activeDrag || activeDrag.edgeId !== id) return;
 			e.stopPropagation();
 			e.preventDefault();
 
 			const snapped = snapToGrid(e.clientX, e.clientY);
-			// Only update if the position actually changed on the grid
-			if (snapped.x === activeDrag.lastSnappedPos.x && snapped.y === activeDrag.lastSnappedPos.y) return;
-			activeDrag.lastSnappedPos = snapped;
+			if (snapped.x === lastPosition.x && snapped.y === lastPosition.y) return;
 
-			routingStore.moveWaypoint(activeDrag.edgeId, activeDrag.waypointId, snapped);
-		};
-
-		const removeListeners = () => {
-			document.removeEventListener('pointermove', onMove, { capture: true });
-			document.removeEventListener('pointerup', onUp, { capture: true });
+			// A click on a segment midpoint must not insert a waypoint.
+			if ('insertIndex' in target) {
+				const waypointId = routingStore.addUserWaypointAtIndex(id, snapped, target.insertIndex);
+				if (!waypointId) return;
+				target = { waypointId };
+				dragView.waypointId = waypointId;
+			} else {
+				routingStore.moveWaypoint(id, target.waypointId, snapped);
+			}
+			lastPosition = snapped;
 		};
 
 		const onUp = (e: PointerEvent) => {
-			if (!activeDrag) return;
 			e.stopPropagation();
 			e.preventDefault();
-			removeListeners();
-
-			const dragState = activeDrag;
-			setActiveDrag(null);
-
+			document.removeEventListener('pointermove', onMove, { capture: true });
+			document.removeEventListener('pointerup', onUp, { capture: true });
+			document.removeEventListener('pointercancel', onUp, { capture: true });
+			dragView.edgeId = null;
+			dragView.waypointId = null;
+			if (e.type === 'pointercancel' || (lastPosition.x === startPos.x && lastPosition.y === startPos.y)) {
+				historyStore.cancelDrag();
+				return;
+			}
+			routingStore.cleanupWaypoints(id, getPortInfo);
 			historyStore.endDrag();
-			routingStore.cleanupWaypoints(dragState.edgeId, dragState.getPortInfo);
 		};
 
-		setActiveDrag({
-			edgeId: id,
-			waypointId,
-			lastSnappedPos: { ...startPos },
-			getPortInfo,
-			cleanup: removeListeners
-		});
-
-		historyStore.beginDrag();
 		document.addEventListener('pointermove', onMove, { capture: true });
 		document.addEventListener('pointerup', onUp, { capture: true });
+		document.addEventListener('pointercancel', onUp, { capture: true });
 	}
 
 	function handleWaypointPointerDown(event: PointerEvent, waypoint: Waypoint) {
 		event.stopPropagation();
 		event.preventDefault();
-		startWaypointDrag(waypoint.id, waypoint.position);
+		startWaypointDrag(waypoint.position, { waypointId: waypoint.id });
 	}
 
 	// Double-click to delete waypoint
@@ -363,8 +348,7 @@
 
 		const snappedPos = snapToGrid(event.clientX, event.clientY);
 		const insertIndex = countWaypointsBeforeSegment(segmentIndex, userWaypoints);
-		const waypointId = routingStore.addUserWaypointAtIndex(id, snappedPos, insertIndex);
-		if (waypointId) startWaypointDrag(waypointId, snappedPos);
+		startWaypointDrag(snappedPos, { insertIndex });
 	}
 
 	/**

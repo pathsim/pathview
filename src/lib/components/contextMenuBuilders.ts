@@ -201,7 +201,7 @@ function buildNodeMenu(nodeId: string): MenuItemType[] {
 				shortcut: 'Ctrl+D',
 				action: () => {
 					graphStore.selectNode(nodeId, false);
-					graphStore.duplicateSelected();
+					clipboardStore.duplicate();
 				}
 			},
 			{
@@ -282,7 +282,7 @@ function buildNodeMenu(nodeId: string): MenuItemType[] {
 			shortcut: 'Ctrl+D',
 			action: () => {
 				graphStore.selectNode(nodeId, false);
-				historyStore.mutate(() => graphStore.duplicateSelected());
+				clipboardStore.duplicate();
 			}
 		},
 		{
@@ -319,7 +319,7 @@ function buildSelectionMenu(
 			label: `Duplicate ${count} nodes`,
 			icon: 'copy',
 			shortcut: 'Ctrl+D',
-			action: () => historyStore.mutate(() => graphStore.duplicateSelected())
+			action: () => clipboardStore.duplicate()
 		},
 		{
 			label: `Copy ${count} nodes`,
@@ -370,8 +370,8 @@ function buildEventMenu(eventId: string): MenuItemType[] {
 			icon: 'copy',
 			shortcut: 'Ctrl+D',
 			action: () => {
-				eventStore.selectEvent(eventId, false);
-				historyStore.mutate(() => eventStore.duplicateSelected());
+				graphStore.selectNode(eventId, false);
+				clipboardStore.duplicate();
 			}
 		},
 		{
@@ -379,7 +379,7 @@ function buildEventMenu(eventId: string): MenuItemType[] {
 			icon: 'clipboard',
 			shortcut: 'Ctrl+C',
 			action: () => {
-				eventStore.selectEvent(eventId, false);
+				graphStore.selectNode(eventId, false);
 				clipboardStore.copy();
 			}
 		},
@@ -552,7 +552,7 @@ function buildAnnotationMenu(annotationId: string): MenuItemType[] {
 			shortcut: 'Ctrl+D',
 			action: () => {
 				graphStore.selectNode(annotationId, false);
-				historyStore.mutate(() => graphStore.duplicateSelected());
+				clipboardStore.duplicate();
 			}
 		},
 		{

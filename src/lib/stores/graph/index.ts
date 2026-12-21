@@ -16,7 +16,7 @@ import {
 	currentNodes,
 	currentConnections,
 	currentAnnotations,
-	currentSubsystemEvents,
+	rootGraph,
 	selectedNodeIds,
 	nodesArray,
 	selectedNodes,
@@ -32,7 +32,6 @@ import * as connections from './connections';
 import * as ports from './ports';
 import * as annotations from './annotations';
 import * as buses from './buses';
-import * as subsystemEvents from './subsystemEvents';
 import * as selection from './selection';
 import * as serialization from './serialization';
 
@@ -44,7 +43,7 @@ export const graphStore = {
 	nodes: { subscribe: currentNodes.subscribe },
 	connections: { subscribe: currentConnections.subscribe },
 	annotations: { subscribe: currentAnnotations.subscribe },
-	subsystemEvents: { subscribe: currentSubsystemEvents.subscribe },
+	root: { subscribe: rootGraph.subscribe },
 	selectedNodeIds: { subscribe: selectedNodeIds.subscribe },
 	nodesArray: { subscribe: nodesArray.subscribe },
 	selectedNodes: { subscribe: selectedNodes.subscribe },
@@ -70,9 +69,7 @@ export const graphStore = {
 	updateNode: nodes.updateNode,
 	getNode: nodes.getNode,
 	getAllNodes: nodes.getAllNodes,
-	duplicateSelected: nodes.duplicateSelected,
-	nudgeSelectedNodes: nodes.nudgeSelectedNodes,
-	pasteNodes: nodes.pasteNodes,
+	pasteGraph: nodes.pasteGraph,
 
 	// ==================== CONNECTION OPERATIONS ====================
 	addConnection: connections.addConnection,
@@ -101,16 +98,6 @@ export const graphStore = {
 	setSelectorSignal: buses.setSelectorSignal,
 	setSelectorSignalsAt: buses.setSelectorSignalsAt,
 
-	// ==================== SUBSYSTEM EVENT OPERATIONS ====================
-	addSubsystemEvent: subsystemEvents.addSubsystemEvent,
-	removeSubsystemEvent: subsystemEvents.removeSubsystemEvent,
-	updateSubsystemEventPosition: subsystemEvents.updateSubsystemEventPosition,
-	updateSubsystemEventName: subsystemEvents.updateSubsystemEventName,
-	updateSubsystemEventParams: subsystemEvents.updateSubsystemEventParams,
-	updateSubsystemEventColor: subsystemEvents.updateSubsystemEventColor,
-	getSubsystemEvent: subsystemEvents.getSubsystemEvent,
-	getSubsystemEvents: subsystemEvents.getSubsystemEvents,
-
 	// ==================== SELECTION ====================
 	selectNode: selection.selectNode,
 	deselectNode: selection.deselectNode,
@@ -129,7 +116,6 @@ export const graphStore = {
 export {
 	generateId,
 	createPorts,
-	getSubsystemByPath,
 	isSubsystemNode,
 	isInterfaceNode,
 	findParentSubsystem,
