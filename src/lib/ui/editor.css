@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 @import './controls.css';
 @import './dialogs.css';
+@import './buttons.css';
 
 :root {
 	--properties-width: 520px;
@@ -8,45 +9,8 @@
 	--swatch-shadow: black;
 }
 
-/* Button base */
-button {
-	cursor: pointer;
-	border: none;
-	background: var(--surface-raised);
-	color: var(--text);
-	padding: var(--space-sm) var(--space-md);
-	border-radius: var(--radius-md);
-	font-family: inherit;
-	font-size: var(--font-base);
-	font-weight: 500;
-	transition: all var(--transition-fast);
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--space-sm);
-}
-
-button:hover {
-	background: var(--surface-hover);
-}
-
 button:active {
 	transform: scale(0.98);
-}
-
-button:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
-}
-
-button.ghost {
-	background: transparent;
-	color: var(--text-muted);
-}
-
-button.ghost:hover {
-	background: var(--surface-hover);
-	color: var(--text);
 }
 
 /* Checkbox */

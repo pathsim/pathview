@@ -60,6 +60,8 @@
 
 	function close() {
 		popup.hidePopover();
+		// Release the keyboard layer before the browser dispatches the queued toggle event.
+		open = false;
 		trigger.focus({ preventScroll: true });
 	}
 
