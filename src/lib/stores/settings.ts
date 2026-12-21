@@ -5,7 +5,7 @@
 import { writable, get } from 'svelte/store';
 import type { SimulationSettings, SolverType } from '$lib/nodes/types';
 import { DEFAULT_SIMULATION_SETTINGS, INITIAL_SIMULATION_SETTINGS } from '$lib/nodes/types';
-import { queueUpdateSetting } from '$lib/pyodide/mutationQueue';
+import { queueUpdateSetting } from '$lib/simulation/mutationQueue';
 
 /** Map UI setting names to pathsim Simulation attribute mutations */
 const SETTING_MUTATIONS: Record<string, (value: string) => { attr: string; code: string }> = {

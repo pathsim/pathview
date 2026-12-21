@@ -8,7 +8,7 @@
  * Magic timeouts cluster *here* (one place to tune), not in step content.
  */
 
-import { graphStore } from '$lib/stores/graph';
+import { graphStore } from '$lib/model/graph';
 import { openNodeDialog, closeNodeDialog } from '$lib/stores/nodeDialog';
 import { searchDialogStore } from '$lib/stores/searchDialog';
 import { triggerFitView } from '$lib/stores/viewActions';

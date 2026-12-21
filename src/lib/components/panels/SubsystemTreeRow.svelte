@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { SubsystemTreeNode } from '$lib/stores/graph';
+	import type { SubsystemTreeNode } from '$lib/model/graph';
 	import Icon from '$lib/ui/Icon.svelte';
 	import Self from './SubsystemTreeRow.svelte';
 

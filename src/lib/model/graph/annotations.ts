@@ -1,8 +1,8 @@
 import { get } from 'svelte/store';
-import type { Annotation } from '$lib/nodes/types';
+import type { Annotation } from '$lib/types/nodes';
 import type { Position } from '$lib/types';
 import { generateId } from '$lib/stores/utils';
-import { currentAnnotations, removeItem, updateCurrentGraph, updateItem } from './state';
+import { currentAnnotations, updateCurrentGraph, updateItem } from './state';
 
 // Font size constants for annotations
 export const ANNOTATION_FONT_SIZE = {
@@ -32,14 +32,6 @@ export function addAnnotation(position: Position): string {
 
 export function updateAnnotation(id: string, updates: Partial<Annotation>): void {
 	updateItem('annotations', id, a => ({ ...a, ...updates }));
-}
-
-export function updateAnnotationPosition(id: string, position: Position): void {
-	updateAnnotation(id, { position });
-}
-
-export function removeAnnotation(id: string): void {
-	removeItem('annotations', id);
 }
 
 export function getAnnotation(id: string): Annotation | undefined {

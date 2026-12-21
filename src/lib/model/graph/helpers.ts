@@ -3,7 +3,8 @@
  * Pure functions that don't depend on store state
  */
 
-import type { PortInstance, PortDefinition, NodeInstance, SubsystemGraph, Connection } from '$lib/nodes/types';
+import type { PortInstance, PortDefinition, NodeInstance, SubsystemGraph, Connection } from '$lib/types/nodes';
+import { nodeRegistry } from '$lib/nodes/registry';
 import { PORT_COLORS } from '$lib/utils/colors';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 
@@ -156,4 +157,15 @@ export function cloneNodeForPaste(node: NodeInstance, position: NodeInstance['po
 		outputs: node.outputs.map((p, i) => ({ ...p, id: `${id}-output-${i}`, nodeId: id })),
 		...(node.graph && { graph: regenerateGraphIds(node.graph) })
 	};
+}
+
+/** Report missing types in the complete hierarchy, once per type. */
+export function validateNodeTypes(nodes: NodeInstance[]): string[] {
+	const missing = new Set<string>();
+	for (const { type } of collectAllNodes(nodes)) {
+		if (type !== NODE_TYPES.SUBSYSTEM && type !== NODE_TYPES.INTERFACE && !nodeRegistry.has(type)) {
+			missing.add(type);
+		}
+	}
+	return [...missing];
 }

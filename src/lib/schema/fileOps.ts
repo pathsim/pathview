@@ -9,18 +9,18 @@ import { tick } from 'svelte';
 import { writable, get } from 'svelte/store';
 import type { NodeInstance, Connection, SimulationSettings, GraphFile, SolverType } from '$lib/nodes/types';
 import { GRAPH_FILE_VERSION, INITIAL_SIMULATION_SETTINGS } from '$lib/nodes/types';
-import { withPortStructure } from '$lib/nodes/ports';
+import { withPortStructure } from '$lib/model/ports';
 import type { ComponentFile, ComponentType, BlockContent, SubsystemContent } from '$lib/types/component';
 import type { Position } from '$lib/types';
 import { ALL_COMPONENT_EXTENSIONS, COMPONENT_VERSION } from '$lib/types/component';
 import { cleanNodeForExport } from './cleanParams';
 import { migrateGraphFile } from './migrate';
-import { graphStore, cloneNodeForPaste } from '$lib/stores/graph';
-import { model, hasModelContent } from '$lib/stores/model';
+import { graphStore, cloneNodeForPaste } from '$lib/model/graph';
+import { model, hasModelContent } from '$lib/model/document';
 import { settingsStore } from '$lib/stores/settings';
 import { codeContextStore } from '$lib/stores/codeContext';
 import { consoleStore } from '$lib/stores/console';
-import { historyStore } from '$lib/stores/history';
+import { historyStore } from '$lib/model/history';
 import { simulationState, resetSimulation } from '$lib/pyodide/bridge';
 import {
 	collectRequiredToolboxes,
@@ -32,8 +32,7 @@ import type { ToolboxRequirement } from '$lib/types/schema';
 import { requestAssemblyAnimation } from '$lib/animation/assemblyAnimation';
 import { downloadJson } from '$lib/utils/download';
 import { confirmationStore } from '$lib/ui/confirmation';
-import { nodeRegistry } from '$lib/nodes';
-import { NODE_TYPES } from '$lib/constants/nodeTypes';
+import { validateNodeTypes } from '$lib/model/graph/helpers';
 import {
 	AUTOSAVE_KEY,
 	LAST_FILE_KEY,
@@ -597,36 +596,6 @@ export function parseFileContent(text: string, fileName: string): ComponentFile 
 
 	// Already in component format
 	return json as ComponentFile;
-}
-
-/**
- * Validate that all node types in a graph are registered
- * @returns Array of invalid type names, empty if all valid
- */
-export function validateNodeTypes(nodes: NodeInstance[]): string[] {
-	const invalidTypes: string[] = [];
-
-	for (const node of nodes) {
-		// Skip special types that are always valid
-		if (node.type === NODE_TYPES.SUBSYSTEM || node.type === NODE_TYPES.INTERFACE) {
-			// Recursively validate subsystem internal graphs
-			if (node.graph?.nodes) {
-				invalidTypes.push(...validateNodeTypes(node.graph.nodes));
-			}
-			continue;
-		}
-
-		if (!nodeRegistry.has(node.type)) {
-			invalidTypes.push(node.type);
-		}
-
-		// Recursively validate subsystem internal graphs
-		if (node.graph?.nodes) {
-			invalidTypes.push(...validateNodeTypes(node.graph.nodes));
-		}
-	}
-
-	return [...new Set(invalidTypes)]; // Remove duplicates
 }
 
 /**

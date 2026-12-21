@@ -26,8 +26,8 @@ import {
 	type SceneNode
 } from '$lib/routing';
 import { generateId } from '$lib/stores/utils';
-import { graphStore } from '$lib/stores/graph';
-import { historyStore } from '$lib/stores/history';
+import { graphStore } from '$lib/model/graph';
+import { historyStore } from '$lib/model/history';
 
 export type { PortInfo };
 

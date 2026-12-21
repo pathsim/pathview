@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { model } from '$lib/stores/model';
+	import { model } from '$lib/model/document';
 	import { exportToPython } from '$lib/pyodide/pathsimRunner';
 	import CodePreviewDialog from './CodePreviewDialog.svelte';
 

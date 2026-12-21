@@ -8,7 +8,7 @@
 import type { NodeInstance } from '$lib/nodes/types';
 import type { ComponentFile, ComponentType, BlockContent, SubsystemContent } from '$lib/types/component';
 import { COMPONENT_VERSION } from '$lib/types/component';
-import { graphStore } from '$lib/stores/graph';
+import { graphStore } from '$lib/model/graph';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { downloadJson } from '$lib/utils/download';
 import { collectRequiredToolboxes } from '$lib/toolbox';

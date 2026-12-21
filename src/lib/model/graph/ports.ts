@@ -1,11 +1,10 @@
-import type { NodeInstance, PortInstance, PortDirection, Connection, SubsystemGraph } from '$lib/nodes/types';
+import type { NodeInstance, PortInstance, PortDirection, Connection, SubsystemGraph, IntrospectedPorts } from '$lib/types/nodes';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { getPortLabelConfigs } from '$lib/nodes/uiConfig';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { PORT_COLORS } from '$lib/utils/colors';
 import { PORT_NAME, HANDLE_ID } from '$lib/constants/handles';
 import { graphAt, nodeOwner, updateGraphAt, updateItem } from './state';
-import type { IntrospectedPorts } from '$lib/toolbox/installer';
 import { createPorts } from './helpers';
 import { remapConnections } from './remapConnections';
 

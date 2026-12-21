@@ -6,12 +6,13 @@
 import { get } from 'svelte/store';
 import type { MenuItemType } from '$lib/ui/ContextMenu.svelte';
 import type { ContextMenuTarget } from '$lib/stores/contextMenu';
-import { graphStore, ANNOTATION_FONT_SIZE } from '$lib/stores/graph';
-import { historyStore } from '$lib/stores/history';
+import { graphStore, ANNOTATION_FONT_SIZE } from '$lib/model/graph';
+import { historyStore } from '$lib/model/history';
 import { routingStore } from '$lib/stores/routing';
 import { editInline } from '$lib/stores/inlineEdit.svelte';
-import { eventStore } from '$lib/stores/events';
-import { clipboardStore } from '$lib/stores/clipboard';
+import { eventStore } from '$lib/model/events';
+import { removeItems } from '$lib/model/edits';
+import { clipboardStore } from '$lib/model/clipboard';
 import { codePreviewStore } from '$lib/stores/codePreview';
 import { codeContextStore } from '$lib/stores/codeContext';
 import { openNodeDialog } from '$lib/stores/nodeDialog';
@@ -114,7 +115,6 @@ function showEventCode(eventId: string): void {
 export interface ContextMenuCallbacks {
 	toggleNodeLibrary: () => void;
 	toggleEventsPanel: () => void;
-	deleteNodes: (nodeIds: string[]) => void;
 }
 
 /**
@@ -218,7 +218,7 @@ function buildNodeMenu(nodeId: string): MenuItemType[] {
 				label: 'Delete',
 				icon: 'trash',
 				shortcut: 'Del',
-				action: () => historyStore.mutate(() => graphStore.removeNode(nodeId))
+				action: () => removeItems([nodeId])
 			}
 		);
 
@@ -298,7 +298,7 @@ function buildNodeMenu(nodeId: string): MenuItemType[] {
 			label: 'Delete',
 			icon: 'trash',
 			shortcut: 'Del',
-			action: () => historyStore.mutate(() => graphStore.removeNode(nodeId))
+			action: () => removeItems([nodeId])
 		}
 	);
 
@@ -308,10 +308,7 @@ function buildNodeMenu(nodeId: string): MenuItemType[] {
 /**
  * Build context menu items for a multi-selection
  */
-function buildSelectionMenu(
-	nodeIds: string[],
-	deleteNodes: (ids: string[]) => void
-): MenuItemType[] {
+function buildSelectionMenu(nodeIds: string[]): MenuItemType[] {
 	const count = nodeIds.length;
 	return [
 		{
@@ -341,7 +338,7 @@ function buildSelectionMenu(
 			label: `Delete ${count} nodes`,
 			icon: 'trash',
 			shortcut: 'Del',
-			action: () => deleteNodes(nodeIds)
+			action: () => removeItems(nodeIds)
 		}
 	];
 }
@@ -387,7 +384,7 @@ function buildEventMenu(eventId: string): MenuItemType[] {
 			label: 'Delete',
 			icon: 'trash',
 			shortcut: 'Del',
-			action: () => historyStore.mutate(() => eventStore.removeEvent(eventId))
+			action: () => removeItems([eventId])
 		}
 	];
 }
@@ -412,7 +409,7 @@ function buildEdgeMenu(edgeId: string): MenuItemType[] {
 			label: 'Delete',
 			icon: 'trash',
 			shortcut: 'Del',
-			action: () => historyStore.mutate(() => graphStore.removeConnection(edgeId))
+			action: () => removeItems([], [edgeId])
 		}
 	];
 }
@@ -568,7 +565,7 @@ function buildAnnotationMenu(annotationId: string): MenuItemType[] {
 			label: 'Delete',
 			icon: 'trash',
 			shortcut: 'Del',
-			action: () => historyStore.mutate(() => graphStore.removeAnnotation(annotationId))
+			action: () => removeItems([annotationId])
 		}
 	];
 }
@@ -639,7 +636,7 @@ export function buildContextMenuItems(
 		case 'node':
 			return buildNodeMenu(target.nodeId);
 		case 'selection':
-			return buildSelectionMenu([...target.nodeIds], callbacks.deleteNodes);
+			return buildSelectionMenu(target.nodeIds);
 		case 'event':
 			return buildEventMenu(target.eventId);
 		case 'edge':

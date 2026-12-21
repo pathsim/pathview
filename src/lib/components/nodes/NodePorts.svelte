@@ -2,8 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import { Handle, Position } from '@xyflow/svelte';
 	import type { PortDirection, PortInstance } from '$lib/nodes/types';
-	import { graphStore } from '$lib/stores/graph';
-	import { historyStore } from '$lib/stores/history';
+	import { graphStore } from '$lib/model/graph';
+	import { historyStore } from '$lib/model/history';
 	import { hoveredHandle } from '$lib/stores/hoveredHandle';
 	import { canTakeDraggedWire } from '$lib/stores/connectionDrag.svelte';
 	import { showTooltip, hideTooltip } from '$lib/ui/Tooltip.svelte';

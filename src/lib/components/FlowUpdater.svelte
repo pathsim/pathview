@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { useStore, useSvelteFlow, useUpdateNodeInternals } from '@xyflow/svelte';
-	import { graphStore } from '$lib/stores/graph';
-	import { eventStore } from '$lib/stores/events';
-	import { historyStore } from '$lib/stores/history';
+	import { graphStore } from '$lib/model/graph';
+	import { eventStore } from '$lib/model/events';
+	import { historyStore } from '$lib/model/history';
 	import { dropTargetBridge } from '$lib/stores/dropTargetBridge';
 	import { importFile } from '$lib/schema/fileOps';
 	import { ALL_COMPONENT_EXTENSIONS } from '$lib/types/component';

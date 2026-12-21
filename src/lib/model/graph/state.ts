@@ -1,5 +1,5 @@
 import { writable, derived, readable, get, type Readable } from 'svelte/store';
-import type { Connection, NodeInstance, SubsystemGraph } from '$lib/nodes/types';
+import type { NodeInstance, SubsystemGraph } from '$lib/types/nodes';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { createPorts, subsystemsOnPath } from './helpers';
 
@@ -83,28 +83,6 @@ export function updateItem<K extends ItemList>(
 		next[index] = item;
 		return { ...graph, [kind]: next };
 	});
-}
-
-export function removeItem(
-	kind: ItemList,
-	id: string,
-	updateConnections?: (connections: Connection[]) => Connection[]
-): void {
-	updateCurrentGraph(graph => {
-		const items = graph[kind];
-		if (!items?.some(item => item.id === id)) return graph;
-		return {
-			...graph,
-			[kind]: items.filter(item => item.id !== id),
-			connections: updateConnections ? updateConnections(graph.connections) : graph.connections
-		};
-	});
-	const selected = get(selectedNodeIds);
-	if (selected.has(id)) {
-		const next = new Set(selected);
-		next.delete(id);
-		selectedNodeIds.set(next);
-	}
 }
 
 /** An Interface shares its name, color and reversed ports with its owning Subsystem. */

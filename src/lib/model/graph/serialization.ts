@@ -3,10 +3,10 @@
  */
 
 import { get } from 'svelte/store';
-import type { NodeInstance, SubsystemGraph } from '$lib/nodes/types';
+import type { NodeInstance, SubsystemGraph } from '$lib/types/nodes';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { applyPortLabelSync } from './ports';
-import { withPortStructure } from '$lib/nodes/ports';
+import { withPortStructure } from '$lib/model/ports';
 import { registryVersion } from '$lib/nodes/registry';
 import { subsystemsOnPath } from './helpers';
 import { rootGraph, currentPath, selectedNodeIds, type SearchableNode } from './state';

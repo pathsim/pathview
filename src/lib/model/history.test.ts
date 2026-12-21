@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { registerSubsystemNodes } from '$lib/nodes/subsystem';
 import { graphStore } from './graph';
 import { historyStore } from './history';
+import { commitPositions, removeItems } from './edits';
 
 registerSubsystemNodes();
 
@@ -17,7 +18,7 @@ it('preserves both history directions and the open subsystem on a rejected conne
 	const target = graphStore.addNode('PT1', { x: 100, y: 0 })!;
 	const connect = () => historyStore.mutate(() => graphStore.addConnection(source.id, 0, target.id, 0));
 	const wire = connect()!;
-	historyStore.mutate(() => graphStore.removeConnection(wire.id));
+	removeItems([], [wire.id]);
 	historyStore.undo();
 
 	expect(connect()).toBeNull();
@@ -53,13 +54,13 @@ it('undoes a new wire and the variable input it required together', () => {
 
 it('ignores a drag back to the original position and edits that leave the same values', () => {
 	const node = graphStore.addNode('Integrator', { x: 0, y: 0 })!;
-	const move = () => historyStore.mutate(() => graphStore.updateNodePosition(node.id, { x: 50, y: 0 }));
+	const move = () => commitPositions([{ id: node.id, position: { x: 50, y: 0 } }]);
 	move();
 	historyStore.undo();
 
 	historyStore.beginDrag();
 	move();
-	graphStore.updateNodePosition(node.id, node.position);
+	commitPositions([node]);
 	historyStore.endDrag();
 	historyStore.beginDrag();
 	move();
@@ -67,7 +68,7 @@ it('ignores a drag back to the original position and edits that leave the same v
 	expect(graphStore.getNode(node.id)?.position).toEqual(node.position);
 	historyStore.mutate(() => graphStore.updateNodeName(node.id, node.name));
 	historyStore.mutate(() => graphStore.updateNodeColor(node.id, undefined));
-	historyStore.mutate(() => graphStore.removeNode('missing'));
+	removeItems(['missing']);
 
 	expect(historyStore.undo()).toBe(false);
 	expect(historyStore.redo()).toBe(true);

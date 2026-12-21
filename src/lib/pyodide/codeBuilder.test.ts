@@ -2,7 +2,7 @@ import { afterAll, describe, it, expect } from 'vitest';
 import type { NodeInstance } from '$lib/nodes/types';
 import { defineNode } from '$lib/nodes/defineNode';
 import { nodeRegistry } from '$lib/nodes/registry';
-import { createPorts } from '$lib/stores/graph/helpers';
+import { createPorts } from '$lib/model/graph/helpers';
 import type { ExpandedConnection } from '$lib/bus/expand';
 import { generateNamedConnections, portKey } from './codeBuilder';
 

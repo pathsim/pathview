@@ -3,8 +3,13 @@ import { get } from 'svelte/store';
 import '$lib/nodes';
 import { graphStore } from './index';
 import { graphAt } from './state';
+import { removeItems } from '../edits';
+import { historyStore } from '../history';
 
-afterEach(() => graphStore.clear());
+afterEach(() => {
+	historyStore.clear();
+	graphStore.clear();
+});
 
 function add(type: string) {
 	return graphStore.addNode(type, { x: 0, y: 0 })!;
@@ -30,7 +35,7 @@ describe.each([0, 1, 2])('graph edits at depth %i', depth => {
 				if (!nodes.has(c.sourceNodeId) || !nodes.has(c.targetNodeId)) dangling.push(c.id);
 			}
 		});
-		graphStore.removeNode(target.id);
+		removeItems([target.id]);
 		stop();
 		expect(dangling).toEqual([]);
 		expect(graphAt(path).connections).toEqual([]);

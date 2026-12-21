@@ -6,8 +6,8 @@
  * Code generation and the bus analysis read them from the node only.
  */
 
-import type { NodeInstance, PortDirection, PortInstance } from './types';
-import { nodeRegistry } from './registry';
+import type { NodeInstance, PortDirection, PortInstance } from '$lib/types/nodes';
+import { nodeRegistry } from '$lib/nodes/registry';
 
 /** Port of a node by direction and index */
 export function nodePort(node: NodeInstance, direction: PortDirection, index: number): PortInstance | undefined {

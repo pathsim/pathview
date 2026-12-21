@@ -26,7 +26,7 @@ import {
 	ANIM
 } from '../actions';
 import { findBlockElement } from '../blocks';
-import { graphStore } from '$lib/stores/graph';
+import { graphStore } from '$lib/model/graph';
 import { iconModeStore } from '$lib/stores/iconMode';
 import { portLabelsStore } from '$lib/stores/portLabels';
 import { closeNodeDialog } from '$lib/stores/nodeDialog';

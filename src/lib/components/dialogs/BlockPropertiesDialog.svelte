@@ -1,8 +1,8 @@
 <script lang="ts">
 	import FormField from '$lib/ui/FormField.svelte';
 	import { onDestroy } from 'svelte';
-	import { graphStore } from '$lib/stores/graph';
-	import { historyStore } from '$lib/stores/history';
+	import { graphStore } from '$lib/model/graph';
+	import { historyStore } from '$lib/model/history';
 	import { nodeDialogStore, closeNodeDialog } from '$lib/stores/nodeDialog';
 	import { nodeRegistry, type NodeInstance } from '$lib/nodes';
 	import { generateBlockCode } from '$lib/pyodide/pathsimRunner';

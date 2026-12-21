@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import type { BusStructure, Connection, NodeInstance } from '$lib/types/nodes';
 import fixtures from '../../../tests/fixtures/bus_expansion.json';
-import { defineNode, portsFromLabels } from '$lib/nodes/defineNode';
+import { portsFromLabels } from '$lib/model/portDefinitions';
+import { defineNode } from '$lib/nodes/defineNode';
 import { nodeRegistry } from '$lib/nodes/registry';
-import { withPortStructure } from '$lib/nodes/ports';
+import { withPortStructure } from '$lib/model/ports';
 import {
 	analyzeBuses,
 	busWiringProblem,

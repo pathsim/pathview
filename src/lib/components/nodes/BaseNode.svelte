@@ -5,8 +5,8 @@
 	import { getShapeCssClass, isSubsystem } from '$lib/nodes/shapes/index';
 	import { NODE_TYPES, RECORDING_TYPES } from '$lib/constants/nodeTypes';
 	import { openNodeDialog } from '$lib/stores/nodeDialog';
-	import { graphStore } from '$lib/stores/graph';
-	import { historyStore } from '$lib/stores/history';
+	import { graphStore } from '$lib/model/graph';
+	import { historyStore } from '$lib/model/history';
 	import { pinnedPreviewsStore } from '$lib/stores/pinnedPreviews';
 	import { portLabelsStore } from '$lib/stores/portLabels';
 	import { iconModeStore } from '$lib/stores/iconMode';

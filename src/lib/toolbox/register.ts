@@ -6,7 +6,8 @@
  * `unregisterSource(id)` is the clean uninstall path.
  */
 
-import { defineNode, portsFromLabels } from '$lib/nodes/defineNode';
+import { portsFromLabels } from '$lib/model/portDefinitions';
+import { defineNode } from '$lib/nodes/defineNode';
 import { libraryModule } from '$lib/library/tree';
 import { nodeRegistry } from '$lib/nodes/registry';
 import type { NodeShape, ParamType } from '$lib/nodes/types';

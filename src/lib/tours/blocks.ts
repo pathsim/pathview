@@ -5,7 +5,7 @@
  * the tour still finds the right block.
  */
 
-import { graphStore } from '$lib/stores/graph';
+import { graphStore } from '$lib/model/graph';
 import { T } from './targets';
 
 export interface BlockLookup {

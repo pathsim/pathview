@@ -34,9 +34,9 @@
 	import { innerHeight, innerWidth } from 'svelte/reactivity/window';
 	import { bottomPanels, PANEL_GAP, PANEL_HEIGHT, PANEL_TOGGLES_WIDTH, NAV_HEIGHT } from '$lib/ui/panels';
 	import { DEFAULT_SIMULATION_SETTINGS } from '$lib/nodes/types';
-	import { graphStore } from '$lib/stores/graph';
-	import { model, hasModelContent } from '$lib/stores/model';
-	import { historyStore } from '$lib/stores/history';
+	import { graphStore } from '$lib/model/graph';
+	import { model, hasModelContent } from '$lib/model/document';
+	import { historyStore } from '$lib/model/history';
 	import { settingsStore } from '$lib/stores/settings';
 	import { get } from 'svelte/store';
 	import { contextMenuStore, type ContextMenuTarget } from '$lib/stores/contextMenu';
@@ -44,7 +44,7 @@
 	import { openEventDialog } from '$lib/stores/eventDialog';
 	import type { MenuItemType } from '$lib/ui/ContextMenu.svelte';
 	import { pyodideState, simulationState, initPyodide, stopSimulation, continueStreamingSimulation, stageMutations, resetSimulation } from '$lib/pyodide/bridge';
-	import { pendingMutationCount } from '$lib/pyodide/mutationQueue';
+	import { pendingMutationCount } from '$lib/simulation/mutationQueue';
 	import { resolveBackend } from '$lib/pyodide/backend';
 	import { runGraphStreamingSimulation, validateGraphSimulation } from '$lib/pyodide/pathsimRunner';
 	import { consoleStore } from '$lib/stores/console';
@@ -57,7 +57,7 @@
 	import { pinnedPreviewsStore } from '$lib/stores/pinnedPreviews';
 	import { portLabelsStore } from '$lib/stores/portLabels';
 	import { iconModeStore } from '$lib/stores/iconMode';
-	import { clipboardStore } from '$lib/stores/clipboard';
+	import { clipboardStore } from '$lib/model/clipboard';
 	import { tooltip } from '$lib/ui/Tooltip.svelte';
 	import { isInputFocused, commitFocusedEntry } from '$lib/utils/focus';
 	import { isTourActive } from '$lib/tours/inputMode';
@@ -292,8 +292,7 @@
 	// Context menu callbacks
 	const contextMenuCallbacks: ContextMenuCallbacks = {
 		toggleNodeLibrary,
-		toggleEventsPanel,
-		deleteNodes
+		toggleEventsPanel
 	};
 
 	// Build context menu items based on target
@@ -335,17 +334,6 @@
 		if (nodesToUpdate.length > 0) {
 			nodeUpdatesStore.queueUpdate(nodesToUpdate);
 		}
-	}
-
-	// Helper to delete multiple nodes as a single undoable action
-	function deleteNodes(nodeIds: string[]) {
-		if (nodeIds.length === 0) return;
-
-		historyStore.mutate(() => {
-			for (const nodeId of nodeIds) {
-				graphStore.removeNode(nodeId);
-			}
-		});
 	}
 
 	// App state

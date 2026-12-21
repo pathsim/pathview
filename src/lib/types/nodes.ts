@@ -52,6 +52,24 @@ export interface PortInstance {
  */
 export type PortPolicy = 'fixed' | 'derived' | 'variable';
 
+/** Ports of a block as the introspector reports them */
+export interface IntrospectedPorts {
+	inputs: string[] | null; // null = variable ports, else the port labels in channel order
+	outputs: string[] | null;
+	inputBuses?: Record<string, BusStructure>;
+	outputBuses?: Record<string, BusStructure>;
+}
+
+export interface PortConfiguration {
+	inputs: PortDefinition[];
+	outputs: PortDefinition[];
+	minInputs: number; // minimum number of input ports (default 1)
+	minOutputs: number; // minimum number of output ports (default 1)
+	inputPolicy: PortPolicy;
+	outputPolicy: PortPolicy;
+	syncPorts?: boolean; // When true, output count always equals input count (parallel paths)
+}
+
 /** Parameter type annotation (mirrors Python type hints) */
 export type ParamType = 'number' | 'integer' | 'boolean' | 'string' | 'array' | 'callable' | 'any';
 
@@ -81,15 +99,7 @@ export interface NodeTypeDefinition {
 	color?: string; // Optional custom color (defaults to pathsim-blue)
 
 	// Port configuration
-	ports: {
-		inputs: PortDefinition[];
-		outputs: PortDefinition[];
-		minInputs: number; // minimum number of input ports (default 1)
-		minOutputs: number; // minimum number of output ports (default 1)
-		inputPolicy: PortPolicy;
-		outputPolicy: PortPolicy;
-		syncPorts?: boolean; // When true, output count always equals input count (parallel paths)
-	};
+	ports: PortConfiguration;
 
 	// Parameter definitions
 	params: ParamDefinition[];

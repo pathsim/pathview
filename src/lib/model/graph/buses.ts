@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import type { NodeInstance } from '$lib/nodes/types';
+import type { NodeInstance } from '$lib/types/nodes';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { selectedSignals } from '$lib/bus/expand';
 import { createPorts } from './helpers';

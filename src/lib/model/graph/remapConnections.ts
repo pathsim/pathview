@@ -1,5 +1,5 @@
-import type { Connection } from '$lib/nodes/types';
-import { queueRemoveConnection } from '$lib/pyodide/mutationQueue';
+import type { Connection } from '$lib/types/nodes';
+import { queueRemoveConnection } from '$lib/simulation/mutationQueue';
 
 /** Returning null removes a wire from both the model and the running simulation. */
 export function remapConnections(

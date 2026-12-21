@@ -13,7 +13,7 @@ import { buildLibrary } from '$lib/library/tree';
 import { isSubsystem, isInterface } from '$lib/nodes/shapes';
 import { ENGINE_MODULE } from '$lib/constants/engine';
 import { generateEngineSetup } from './engineCodegen';
-import { graphStore, findParentSubsystem } from '$lib/stores/graph';
+import { graphStore, findParentSubsystem } from '$lib/model/graph';
 import { expandBuses, isBusBlock } from '$lib/bus/expand';
 import {
 	runStreamingSimulation,

@@ -21,7 +21,7 @@ import type { NodeInstance, Connection } from '$lib/nodes/types';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { isSubsystem } from '$lib/nodes/shapes';
 import { isBusBlock } from '$lib/bus/expand';
-import { portKey, sanitizeName } from './codeBuilder';
+import { portKey, sanitizeName } from '$lib/pyodide/codeBuilder';
 
 // --- Command types ---
 
@@ -129,13 +129,6 @@ export function flushQueue(): string | null {
 	return `_apply_mutations(${jsonPayload})`;
 }
 
-/**
- * Check if there are pending mutations.
- */
-export function hasPendingMutations(): boolean {
-	return structuralQueue.length > 0 || paramUpdates.size > 0 || settingUpdates.size > 0;
-}
-
 // --- Mutation generators ---
 
 /**
@@ -240,20 +233,15 @@ export function queueRemoveConnection(connId: string): void {
 	updateCount();
 }
 
-/**
- * Queue a block parameter change.
- * Coalesced: only the latest value per (nodeId, paramName) is kept.
- */
-export function queueUpdateParam(nodeId: string, paramName: string, value: string): void {
+// The model also stores presentation options. Only Python parameters go to the running simulation.
+export function queueParameterChanges(nodeId: string, changes: Record<string, unknown>): void {
 	const varName = activeNodeVars.get(nodeId);
 	if (!varName) return;
 
-	paramUpdates.set(`${nodeId}:${paramName}`, {
-		type: 'set_param',
-		var: varName,
-		param: paramName,
-		value
-	});
+	for (const [param, value] of Object.entries(changes)) {
+		if (param.startsWith('_') || value == null || value === '') continue;
+		paramUpdates.set(`${nodeId}:${param}`, { type: 'set_param', var: varName, param, value: String(value) });
+	}
 	updateCount();
 }
 
@@ -271,14 +259,4 @@ export function queueUpdateSetting(key: string, code: string): void {
 		code
 	});
 	updateCount();
-}
-
-// --- Lookup ---
-
-export function getNodeVar(nodeId: string): string | undefined {
-	return activeNodeVars.get(nodeId);
-}
-
-export function getConnVar(connId: string): string | undefined {
-	return activeConnVars.get(connId);
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { NodeInstance, PortInstance } from './types';
+import type { NodeInstance, PortInstance } from '$lib/types/nodes';
 import { withPortStructure } from './ports';
 
 /** Ports as saved before they carried their structure: display names only */

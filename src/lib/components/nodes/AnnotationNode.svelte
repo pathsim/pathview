@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { NodeResizer } from '@xyflow/svelte';
-	import { graphStore, ANNOTATION_FONT_SIZE } from '$lib/stores/graph';
-	import { historyStore } from '$lib/stores/history';
+	import { graphStore, ANNOTATION_FONT_SIZE } from '$lib/model/graph';
+	import { historyStore } from '$lib/model/history';
 	import { editAnnotationTrigger } from '$lib/stores/viewActions';
 	import { renderMarkdown } from '$lib/utils/markdownRenderer';
 	import { getKatexCssUrl } from '$lib/utils/katexLoader';

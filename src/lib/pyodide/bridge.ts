@@ -30,7 +30,7 @@ import {
 export { execDuringStreaming };
 
 // Import mutation queue
-import { initMappings, flushQueue, clearQueue } from './mutationQueue';
+import { initMappings, flushQueue, clearQueue } from '$lib/simulation/mutationQueue';
 
 // Re-export replState as pyodideState for backwards compatibility
 export { replState as pyodideState };

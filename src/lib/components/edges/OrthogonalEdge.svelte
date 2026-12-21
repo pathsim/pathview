@@ -9,10 +9,10 @@
 <script lang="ts">
 	import { BaseEdge, EdgeLabel, getSmoothStepPath, type EdgeProps, Position } from '@xyflow/svelte';
 	import { routingStore, type PortInfo } from '$lib/stores/routing';
-	import { graphStore } from '$lib/stores/graph';
+	import { graphStore } from '$lib/model/graph';
 	import { edgeHighlights } from '$lib/stores/edgeHighlight';
 	import { inlineEdit, editInline } from '$lib/stores/inlineEdit.svelte';
-	import { historyStore } from '$lib/stores/history';
+	import { historyStore } from '$lib/model/history';
 	import { screenToFlow } from '$lib/utils/viewUtils';
 	import { GRID_SIZE, EDGE_SOURCE_OFFSET, EDGE_TARGET_OFFSET, EDGE_CORNER_RADIUS } from '$lib/routing/constants';
 	import InlineInput from '$lib/components/InlineInput.svelte';

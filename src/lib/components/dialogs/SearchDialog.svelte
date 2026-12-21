@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { graphStore, type SearchableNode } from '$lib/stores/graph';
+	import { graphStore, type SearchableNode } from '$lib/model/graph';
 	import { triggerFocusNode } from '$lib/stores/viewActions';
 	import Icon from '$lib/ui/Icon.svelte';
 	import DialogShell from '$lib/ui/DialogShell.svelte';
