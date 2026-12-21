@@ -1,11 +1,7 @@
-/**
- * Graph store - Core state (writable and derived stores)
- */
-
 import { writable, derived, readable, get, type Readable } from 'svelte/store';
-import type { NodeInstance, Connection, SubsystemGraph, Annotation } from '$lib/nodes/types';
-import type { EventInstance } from '$lib/events/types';
+import type { Connection, NodeInstance, SubsystemGraph } from '$lib/nodes/types';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
+import { createPorts, subsystemsOnPath } from './helpers';
 
 /**
  * Node with path information for global search
@@ -17,16 +13,10 @@ export interface SearchableNode {
 	depth: number;         // 0 = root level
 }
 
-// ==================== WRITABLE STORES ====================
-
-/** Root level nodes */
-export const rootNodes = writable<Map<string, NodeInstance>>(new Map());
-
-/** Root level connections */
-export const rootConnections = writable<Connection[]>([]);
-
-/** Root level annotations */
-export const rootAnnotations = writable<Map<string, Annotation>>(new Map());
+/** All edits replace the root snapshot. Only the ancestors of a changed level are copied. */
+export const rootGraph = writable<Required<SubsystemGraph>>({
+	nodes: [], connections: [], annotations: [], events: []
+});
 
 /** Navigation path: [] = root, ['sub1'] = inside sub1, ['sub1', 'sub2'] = nested */
 export const currentPath = writable<string[]>([]);
@@ -34,346 +24,108 @@ export const currentPath = writable<string[]>([]);
 /** Selected node IDs (within current context) */
 export const selectedNodeIds = writable<Set<string>>(new Set());
 
-// ==================== RE-EXPORTS ====================
+const emptyGraph: SubsystemGraph = { nodes: [], connections: [] };
 
-// Re-export generateId from utils for backwards compatibility
-export { generateId } from '$lib/stores/utils';
-
-// ==================== HELPER FUNCTIONS ====================
-
-/**
- * Get a subsystem node by following a path from root
- */
-export function getSubsystemByPath(path: string[]): NodeInstance | null {
-	if (path.length === 0) return null;
-
-	let currentNodes = get(rootNodes);
-	let subsystem: NodeInstance | null = null;
-
-	for (let i = 0; i < path.length; i++) {
-		const node = currentNodes.get(path[i]);
-		if (!node || node.type !== NODE_TYPES.SUBSYSTEM) return null;
-		subsystem = node;
-		if (i < path.length - 1 && node.graph) {
-			currentNodes = new Map(node.graph.nodes.map(n => [n.id, n]));
-		}
-	}
-
-	return subsystem;
+function levelAt(root: SubsystemGraph, path: string[]) {
+	const ancestors = subsystemsOnPath(root.nodes, path);
+	const owner = ancestors.length === path.length ? ancestors.at(-1) : undefined;
+	return { owner, graph: path.length ? owner?.graph ?? emptyGraph : root };
 }
 
-/**
- * Get the current graph (nodes/connections/annotations/events) based on navigation path
- */
-export function getCurrentGraph(): {
-	nodes: Map<string, NodeInstance>;
-	connections: Connection[];
-	annotations: Map<string, Annotation>;
-	events: Map<string, EventInstance>;
-} {
-	const path = get(currentPath);
-
-	if (path.length === 0) {
-		// Root level - events are managed by eventStore, return empty map here
-		return {
-			nodes: get(rootNodes),
-			connections: get(rootConnections),
-			annotations: get(rootAnnotations),
-			events: new Map()
-		};
-	}
-
-	const subsystem = getSubsystemByPath(path);
-	if (!subsystem || !subsystem.graph) {
-		return { nodes: new Map(), connections: [], annotations: new Map(), events: new Map() };
-	}
-
-	// For Interface node, derive name/color/ports from parent Subsystem
-	const nodesWithDerivedInterface = subsystem.graph.nodes.map(node => {
-		if (node.type === NODE_TYPES.INTERFACE) {
-			return {
-				...node,
-				name: subsystem.name,
-				color: subsystem.color,
-				// Subsystem inputs → Interface outputs (signals coming in).
-				// Port names come from the parent — that's the single source
-				// of truth so user-customised labels survive across renders.
-				outputs: subsystem.inputs.map((port, i) => ({
-					id: `${node.id}-output-${i}`,
-					nodeId: node.id,
-					name: port.name,
-					direction: 'output' as const,
-					index: i,
-					color: port.color
-				})),
-				// Subsystem outputs → Interface inputs (signals going out)
-				inputs: subsystem.outputs.map((port, i) => ({
-					id: `${node.id}-input-${i}`,
-					nodeId: node.id,
-					name: port.name,
-					direction: 'input' as const,
-					index: i,
-					color: port.color
-				}))
-			};
-		}
-		return node;
-	});
-
-	return {
-		nodes: new Map(nodesWithDerivedInterface.map(n => [n.id, n])),
-		connections: subsystem.graph.connections,
-		annotations: new Map((subsystem.graph.annotations || []).map(a => [a.id, a])),
-		events: new Map((subsystem.graph.events || []).map(e => [e.id, e]))
-	};
+/** The stored graph has no derived Interface properties. */
+export function graphAt(path: string[]): SubsystemGraph {
+	return levelAt(get(rootGraph), path).graph;
 }
 
-/**
- * Update a subsystem's graph by path
- */
-export function updateSubsystemGraph(
-	path: string[],
-	updater: (graph: SubsystemGraph) => SubsystemGraph
-): void {
-	if (path.length === 0) return;
+type GraphEdit = (graph: SubsystemGraph) => SubsystemGraph;
 
-	rootNodes.update(root => {
-		const newRoot = new Map(root);
-
-		// Navigate to parent and update the subsystem
-		const updateNested = (nodes: Map<string, NodeInstance>, remainingPath: string[]): Map<string, NodeInstance> => {
-			if (remainingPath.length === 0) return nodes;
-
-			const [currentId, ...rest] = remainingPath;
-			const node = nodes.get(currentId);
-
-			if (!node || node.type !== NODE_TYPES.SUBSYSTEM) return nodes;
-
-			const newNodes = new Map(nodes);
-
-			if (rest.length === 0) {
-				// This is the target subsystem
-				const newGraph = updater(node.graph || { nodes: [], connections: [] });
-				newNodes.set(currentId, { ...node, graph: newGraph });
-			} else {
-				// Need to go deeper - preserve all graph properties (annotations, events)
-				const childNodes = new Map((node.graph?.nodes || []).map(n => [n.id, n]));
-				const updatedChildNodes = updateNested(childNodes, rest);
-				newNodes.set(currentId, {
-					...node,
-					graph: {
-						nodes: Array.from(updatedChildNodes.values()),
-						connections: node.graph?.connections || [],
-						annotations: node.graph?.annotations,
-						events: node.graph?.events
-					}
-				});
-			}
-
-			return newNodes;
-		};
-
-		return updateNested(newRoot, path);
-	});
+function editLevel(graph: SubsystemGraph, path: string[], edit: GraphEdit): SubsystemGraph {
+	if (!path.length) return edit(graph);
+	const index = graph.nodes.findIndex(n => n.id === path[0] && n.type === NODE_TYPES.SUBSYSTEM);
+	const owner = graph.nodes[index];
+	if (!owner?.graph) return graph;
+	const child = editLevel(owner.graph, path.slice(1), edit);
+	if (child === owner.graph) return graph;
+	const nodes = graph.nodes.slice();
+	nodes[index] = { ...owner, graph: child };
+	return { ...graph, nodes };
 }
 
-/**
- * Get the parent Subsystem node (for Interface operations)
- */
-export function getParentSubsystem(): NodeInstance | null {
-	const path = get(currentPath);
-	if (path.length === 0) return null;
-	return getSubsystemByPath(path);
-}
-
-// ==================== LEVEL-AWARE UPDATE HELPERS ====================
-
-/**
- * Update nodes at the current level (root or subsystem)
- * Handles the Map vs Array difference between root and subsystem levels
- */
-export function updateCurrentNodes(
-	mapUpdater: (nodes: Map<string, NodeInstance>) => Map<string, NodeInstance>,
-	arrayUpdater: (nodes: NodeInstance[]) => NodeInstance[]
-): void {
-	const path = get(currentPath);
-
-	if (path.length === 0) {
-		rootNodes.update(mapUpdater);
-	} else {
-		updateSubsystemGraph(path, graph => ({
-			...graph,
-			nodes: arrayUpdater(graph.nodes)
-		}));
+export function updateGraphAt(path: string[], edit: GraphEdit): void {
+	const root = get(rootGraph);
+	const next = editLevel(root, path, edit);
+	if (next !== root) {
+		rootGraph.set({ ...next, annotations: next.annotations ?? [], events: next.events ?? [] });
 	}
 }
 
-/**
- * Update a single node by ID at the current level
- * Returns true if the node was found and updated
- */
-export function updateNodeById(
+export function updateCurrentGraph(edit: GraphEdit): void {
+	updateGraphAt(get(currentPath), edit);
+}
+
+type ItemList = 'nodes' | 'annotations' | 'events';
+type Item<K extends ItemList> = Required<SubsystemGraph>[K][number];
+
+export function updateItem<K extends ItemList>(
+	kind: K,
 	id: string,
-	transform: (node: NodeInstance) => NodeInstance
+	transform: (item: Item<K>) => Item<K>,
+	path = get(currentPath)
 ): void {
-	updateCurrentNodes(
-		// Map updater (root)
-		nodes => {
-			const node = nodes.get(id);
-			if (node) {
-				const newMap = new Map(nodes);
-				newMap.set(id, transform(node));
-				return newMap;
-			}
-			return nodes;
-		},
-		// Array updater (subsystem)
-		nodes => nodes.map(n => n.id === id ? transform(n) : n)
-	);
+	updateGraphAt(path, graph => {
+		const items: Item<K>[] | undefined = graph[kind];
+		if (!items) return graph;
+		const index = items.findIndex(item => item.id === id);
+		if (index < 0) return graph;
+		const item = transform(items[index]);
+		if (item === items[index]) return graph;
+		const next = items.slice();
+		next[index] = item;
+		return { ...graph, [kind]: next };
+	});
 }
 
-/**
- * Add a node at the current level
- */
-export function addNodeToCurrentLevel(node: NodeInstance): void {
-	updateCurrentNodes(
-		nodes => {
-			const newMap = new Map(nodes);
-			newMap.set(node.id, node);
-			return newMap;
-		},
-		nodes => [...nodes, node]
-	);
-}
-
-/**
- * Remove a node by ID at the current level
- */
-export function removeNodeFromCurrentLevel(id: string): void {
-	updateCurrentNodes(
-		nodes => {
-			const newMap = new Map(nodes);
-			newMap.delete(id);
-			return newMap;
-		},
-		nodes => nodes.filter(n => n.id !== id)
-	);
-}
-
-/**
- * Update connections at the current level
- * Both root and subsystem use arrays, so only one updater needed
- */
-export function updateCurrentConnections(
-	updater: (connections: Connection[]) => Connection[]
+export function removeItem(
+	kind: ItemList,
+	id: string,
+	updateConnections?: (connections: Connection[]) => Connection[]
 ): void {
+	updateCurrentGraph(graph => {
+		const items = graph[kind];
+		if (!items?.some(item => item.id === id)) return graph;
+		return {
+			...graph,
+			[kind]: items.filter(item => item.id !== id),
+			connections: updateConnections ? updateConnections(graph.connections) : graph.connections
+		};
+	});
+	const selected = get(selectedNodeIds);
+	if (selected.has(id)) {
+		const next = new Set(selected);
+		next.delete(id);
+		selectedNodeIds.set(next);
+	}
+}
+
+/** An Interface shares its name, color and reversed ports with its owning Subsystem. */
+export function nodeOwner(id: string) {
 	const path = get(currentPath);
-
-	if (path.length === 0) {
-		rootConnections.update(updater);
-	} else {
-		updateSubsystemGraph(path, graph => ({
-			...graph,
-			connections: updater(graph.connections)
-		}));
+	const { graph, owner } = levelAt(get(rootGraph), path);
+	const node = graph.nodes.find(n => n.id === id);
+	if (!node) return;
+	if (node.type === NODE_TYPES.INTERFACE && owner) {
+		return { node: owner, path: path.slice(0, -1), reversed: true };
 	}
+	return { node, path, reversed: false };
 }
-
-/**
- * Update both nodes and connections at the current level.
- *
- * Note: At root level, this performs two separate store updates (not truly atomic).
- * Subscribers may briefly see intermediate state. This is acceptable because:
- * 1. Each individual store update is atomic
- * 2. Svelte batches synchronous updates before re-rendering
- * 3. History snapshots are taken before this is called
- *
- * At subsystem level, the update is truly atomic (single store update).
- */
-export function updateCurrentNodesAndConnections(
-	nodeMapUpdater: (nodes: Map<string, NodeInstance>) => Map<string, NodeInstance>,
-	nodeArrayUpdater: (nodes: NodeInstance[]) => NodeInstance[],
-	connectionUpdater: (connections: Connection[]) => Connection[]
-): void {
-	updateNodesAndConnectionsAt(get(currentPath), nodeMapUpdater, nodeArrayUpdater, connectionUpdater);
-}
-
-/**
- * Nodes and connections of the level at a subsystem path, the root for an
- * empty path, independent of the level shown
- */
-export function graphAt(path: string[]): { nodes: NodeInstance[]; connections: Connection[] } {
-	if (path.length === 0) {
-		return { nodes: Array.from(get(rootNodes).values()), connections: get(rootConnections) };
-	}
-	const graph = getSubsystemByPath(path)?.graph;
-	return { nodes: graph?.nodes ?? [], connections: graph?.connections ?? [] };
-}
-
-/**
- * Update nodes and connections of the level at a subsystem path, the root for
- * an empty path, independent of the level shown
- */
-export function updateNodesAndConnectionsAt(
-	path: string[],
-	nodeMapUpdater: (nodes: Map<string, NodeInstance>) => Map<string, NodeInstance>,
-	nodeArrayUpdater: (nodes: NodeInstance[]) => NodeInstance[],
-	connectionUpdater: (connections: Connection[]) => Connection[]
-): void {
-	if (path.length === 0) {
-		rootNodes.update(nodeMapUpdater);
-		rootConnections.update(connectionUpdater);
-	} else {
-		updateSubsystemGraph(path, graph => ({
-			...graph,
-			nodes: nodeArrayUpdater(graph.nodes),
-			connections: connectionUpdater(graph.connections)
-		}));
-	}
-}
-
-/**
- * Update annotations at the current level
- * Handles the Map vs Array difference between root and subsystem levels
- */
-export function updateCurrentAnnotations(
-	mapUpdater: (annotations: Map<string, Annotation>) => Map<string, Annotation>,
-	arrayUpdater: (annotations: Annotation[]) => Annotation[]
-): void {
-	const path = get(currentPath);
-
-	if (path.length === 0) {
-		rootAnnotations.update(mapUpdater);
-	} else {
-		updateSubsystemGraph(path, graph => ({
-			...graph,
-			annotations: arrayUpdater(graph.annotations || [])
-		}));
-	}
-}
-
-/**
- * Check if we're currently at root level
- */
-export function isAtRootLevel(): boolean {
-	return get(currentPath).length === 0;
-}
-
-// ==================== DERIVED STORES ====================
-
-/** Current context nodes (based on navigation path) */
-export const currentNodes = derived(
-	[rootNodes, currentPath],
-	() => getCurrentGraph().nodes
-);
 
 /** Wrap a store so subscribers are notified only when the value identity changes */
-function distinct<T>(store: Readable<T>): Readable<T> {
+function distinct<T>(store: Readable<T>, same = (a: T, b: T) => a === b): Readable<T> {
 	return readable<T>(undefined as T, (set) => {
 		let hasValue = false;
 		let last: T;
 		return store.subscribe((value) => {
-			if (hasValue && value === last) return;
+			if (hasValue && same(value, last)) return;
 			hasValue = true;
 			last = value;
 			set(value);
@@ -381,22 +133,39 @@ function distinct<T>(store: Readable<T>): Readable<T> {
 	});
 }
 
-/** Current context connections; emits only when the connection list changes, not on node edits */
-export const currentConnections = distinct(
-	derived([rootNodes, rootConnections, currentPath], () => getCurrentGraph().connections)
+function byId<T extends { id: string }>(items: T[] = []): Map<string, T> {
+	return new Map(items.map(item => [item.id, item]));
+}
+
+const level = derived([rootGraph, currentPath], ([root, path]) => levelAt(root, path));
+
+// Edits to wires, events and annotations leave the node index intact.
+const nodeLevel = distinct(level, (a, b) =>
+	a.graph.nodes === b.graph.nodes &&
+	a.owner?.name === b.owner?.name && a.owner?.color === b.owner?.color &&
+	a.owner?.inputs === b.owner?.inputs && a.owner?.outputs === b.owner?.outputs
 );
 
-/** Current context annotations */
-export const currentAnnotations = derived(
-	[rootNodes, rootAnnotations, currentPath],
-	() => getCurrentGraph().annotations
-);
+export const currentNodes = derived(nodeLevel, ({ graph, owner }) => {
+	const nodes = byId(graph.nodes);
+	if (owner) {
+		for (const node of graph.nodes) {
+			if (node.type !== NODE_TYPES.INTERFACE) continue;
+			nodes.set(node.id, {
+				...node,
+				name: owner.name,
+				color: owner.color,
+				outputs: createPorts(node.id, 'output', owner.inputs),
+				inputs: createPorts(node.id, 'input', owner.outputs)
+			});
+		}
+	}
+	return nodes;
+});
 
-/** Subsystem events (root events are in eventStore) */
-export const currentSubsystemEvents = derived(
-	[rootNodes, currentPath],
-	() => getCurrentGraph().events
-);
+export const currentConnections = distinct(derived(level, ({ graph }) => graph.connections));
+export const currentAnnotations = derived(distinct(derived(level, ({ graph }) => graph.annotations)), annotations => byId(annotations));
+export const currentEvents = derived(distinct(derived(level, ({ graph }) => graph.events)), events => byId(events));
 
 /** Nodes as array */
 export const nodesArray = derived(currentNodes, ($nodes) => Array.from($nodes.values()));
@@ -408,23 +177,12 @@ export const selectedNodes = derived([currentNodes, selectedNodeIds], ([$nodes, 
 		.filter((n): n is NodeInstance => n !== undefined)
 );
 
-/** Breadcrumbs for navigation UI */
-export const breadcrumbs = derived([rootNodes, currentPath], ([$rootNodes, $path]) => {
-	const crumbs: { id: string; name: string }[] = [{ id: '', name: 'Root' }];
+const rootNodes = distinct(derived(rootGraph, graph => graph.nodes));
 
-	let currentNodes = $rootNodes;
-	for (const subsystemId of $path) {
-		const node = currentNodes.get(subsystemId);
-		if (node && node.type === NODE_TYPES.SUBSYSTEM) {
-			crumbs.push({ id: subsystemId, name: node.name });
-			if (node.graph) {
-				currentNodes = new Map(node.graph.nodes.map(n => [n.id, n]));
-			}
-		}
-	}
-
-	return crumbs;
-});
+export const breadcrumbs = derived([rootNodes, currentPath], ([nodes, path]) => [
+	{ id: '', name: 'Root' },
+	...subsystemsOnPath(nodes, path).map(({ id, name }) => ({ id, name }))
+]);
 
 /** A subsystem entry in the navigation tree */
 export interface SubsystemTreeNode {
@@ -459,5 +217,5 @@ function buildSubsystemTree(
 
 /** Recursive subsystem hierarchy for the navigation tree panel */
 export const subsystemTree = derived(rootNodes, ($rootNodes) =>
-	buildSubsystemTree($rootNodes.values(), [])
+	buildSubsystemTree($rootNodes, [])
 );

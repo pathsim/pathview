@@ -6,9 +6,8 @@
  */
 
 import { get } from 'svelte/store';
-import { selectedNodeIds, getCurrentGraph, isAtRootLevel } from './state';
+import { selectedNodeIds, currentNodes, currentAnnotations, currentEvents } from './state';
 import { triggerSelectNodes, triggerClearSelection } from '$lib/stores/viewActions';
-import { eventStore } from '$lib/stores/events';
 
 /**
  * Select a node (triggers SvelteFlow update)
@@ -50,15 +49,5 @@ export function hasSelection(): boolean {
  * Select all nodes and events in current context (triggers SvelteFlow update)
  */
 export function selectAll(): void {
-	const graph = getCurrentGraph();
-
-	// Get all node IDs
-	const allNodeIds = Array.from(graph.nodes.keys());
-
-	// Get all event IDs (from eventStore at root, from subsystem graph otherwise)
-	const allEventIds = isAtRootLevel()
-		? Array.from(get(eventStore.events).keys())
-		: Array.from(graph.events.keys());
-
-	triggerSelectNodes([...allNodeIds, ...allEventIds], false);
+	triggerSelectNodes([...get(currentNodes).keys(), ...get(currentAnnotations).keys(), ...get(currentEvents).keys()], false);
 }
