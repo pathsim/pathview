@@ -49,12 +49,26 @@ describe.each(['root', 'subsystem'])('mixed moves in the %s', level => {
 		expect(positions()).toEqual(after);
 
 		historyStore.undo();
+		expect(graphStore.getCurrentPath()).toEqual(nested ? ['sub'] : []);
 		expect(positions()).toEqual(before);
 		expect(get(historyStore).canUndo).toBe(false);
 		historyStore.redo();
+		expect(graphStore.getCurrentPath()).toEqual(nested ? ['sub'] : []);
 		expect(positions()).toEqual(after);
 
 		await loadGraphFile(JSON.parse(saved));
+		expect(graphStore.isAtRoot()).toBe(true);
 		expect(positions()).toEqual(after);
 	});
+});
+
+it('returns to the root when undo removes the open subsystem', () => {
+	const sub = {
+		id: 'sub', type: 'Subsystem', name: 'sub', params: {}, inputs: [], outputs: [],
+		position: { x: 0, y: 0 }, graph: { nodes: [], connections: [], events: [], annotations: [] }
+	};
+	historyStore.mutate(() => graphStore.fromJSON([sub], []));
+	graphStore.drillDown(sub.id);
+	historyStore.undo();
+	expect(graphStore.isAtRoot()).toBe(true);
 });
