@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { parseFileContent, setupAutoSave } from './fileOps';
 import * as storage from './handleStore';
-import { graphStore } from '$lib/stores/graph';
-import { eventStore } from '$lib/stores/events';
+import { graphStore } from '$lib/model/graph';
+import { eventStore } from '$lib/model/events';
 import { codeContextStore } from '$lib/stores/codeContext';
 import { settingsStore } from '$lib/stores/settings';
 import type { ToolboxRequirement } from '$lib/types/schema';

@@ -14,7 +14,8 @@
 
 import { writable, type Readable } from 'svelte/store';
 import type { NodeTypeDefinition, ParamType } from './types';
-import { defineNode, portsFromLabels } from './defineNode';
+import { portsFromLabels } from '$lib/model/portDefinitions';
+import { defineNode } from './defineNode';
 import { extractedBlocks, blockImportPaths, type ExtractedBlock } from './generated/blocks';
 import { libraryModule } from '$lib/library/tree';
 import { PATHSIM_PACKAGE } from '$lib/constants/nodeTypes';

@@ -5,7 +5,7 @@
  * the active TourSession so a tour-end mid-animation cancels cleanly.
  */
 
-import { graphStore } from '$lib/stores/graph';
+import { graphStore } from '$lib/model/graph';
 import { triggerFitView } from '$lib/stores/viewActions';
 import { getCurrentSession } from './session';
 import { findBlockId, type BlockLookup } from './blocks';

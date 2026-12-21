@@ -1,11 +1,11 @@
 <script lang="ts">
 	import FormField from '$lib/ui/FormField.svelte';
 	import { get } from 'svelte/store';
-	import { eventStore } from '$lib/stores/events';
-	import { historyStore } from '$lib/stores/history';
+	import { eventStore } from '$lib/model/events';
+	import { historyStore } from '$lib/model/history';
 	import { eventDialogStore, closeEventDialog } from '$lib/stores/eventDialog';
 	import { eventRegistry } from '$lib/events/registry';
-	import { graphStore } from '$lib/stores/graph';
+	import { graphStore } from '$lib/model/graph';
 	import { generateSingleEventCode, sanitizeName } from '$lib/pyodide/pathsimRunner';
 	import { codeContextStore } from '$lib/stores/codeContext';
 	import { generateEventCodeHeader } from '$lib/utils/codePreviewHeader';

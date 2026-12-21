@@ -21,10 +21,10 @@
 	import OrthogonalEdge from './edges/OrthogonalEdge.svelte';
 	import FlowUpdater from './FlowUpdater.svelte';
 	import CanvasViewport from './canvas/CanvasViewport.svelte';
-	import { graphStore } from '$lib/stores/graph';
-	import { eventStore } from '$lib/stores/events';
-	import { selectedNodeIds as graphSelectedNodeIds } from '$lib/stores/graph/state';
-	import { historyStore } from '$lib/stores/history';
+	import { graphStore } from '$lib/model/graph';
+	import { eventStore } from '$lib/model/events';
+	import { selectedNodeIds as graphSelectedNodeIds } from '$lib/model/graph/state';
+	import { historyStore } from '$lib/model/history';
 	import { routingStore } from '$lib/stores/routing';
 	import type { Position } from '$lib/types/common';
 	import { themeStore } from '$lib/stores/theme';
@@ -37,7 +37,7 @@
 	import { registryVersion, nodeColor } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { GRID_SIZE, SNAP_GRID, BACKGROUND_GAP } from '$lib/constants/grid';
-	import { commitPositions } from './canvas/positions';
+	import { commitPositions, removeItems } from '$lib/model/edits';
 	import { createRoutingSync } from './canvas/routingSync';
 	import { isBusBlock } from '$lib/bus/expand';
 	import { busWireAllowed, updateBusView } from '$lib/stores/busView.svelte';
@@ -634,65 +634,7 @@
 	function handleDelete({ nodes: deletedNodes, edges: deletedEdges }: { nodes: Node[]; edges: Edge[] }) {
 		if (deletedNodes.length === 0 && deletedEdges.length === 0) return;
 
-		isSyncing = true;
-
-		// Wrap in historyStore.mutate for undo/redo support
-		historyStore.mutate(() => {
-			// Handle deleted nodes - distinguish between blocks, events, and annotations
-			// Only remove if the item actually exists in the store (guards against false deletions from navigation)
-			deletedNodes.forEach((node) => {
-				if (node.type === 'eventNode') {
-					eventStore.removeEvent(node.id);
-				} else if (node.type === 'annotation') {
-					if (graphStore.getAnnotation(node.id)) {
-						graphStore.removeAnnotation(node.id);
-					}
-				} else {
-					if (graphStore.getNode(node.id)) {
-						graphStore.removeNode(node.id);
-						portCounts.delete(node.id);
-					}
-				}
-			});
-
-			// Handle deleted edges
-			deletedEdges.forEach((edge) => {
-				const currentConnections = get(graphStore.connections);
-				let conn = currentConnections.find((c) => c.id === edge.id);
-
-				// If ID doesn't match, try to find by source/target handles
-				if (!conn && edge.sourceHandle && edge.targetHandle) {
-					const sourceMatch = edge.sourceHandle.match(/-output-(\d+)$/);
-					const targetMatch = edge.targetHandle.match(/-input-(\d+)$/);
-					if (sourceMatch && targetMatch) {
-						const sourcePortIndex = parseInt(sourceMatch[1], 10);
-						const targetPortIndex = parseInt(targetMatch[1], 10);
-						conn = currentConnections.find(
-							(c) =>
-								c.sourceNodeId === edge.source &&
-								c.sourcePortIndex === sourcePortIndex &&
-								c.targetNodeId === edge.target &&
-								c.targetPortIndex === targetPortIndex
-						);
-					}
-				}
-
-				if (conn) {
-					graphStore.removeConnection(conn.id);
-				}
-			});
-		});
-
-		// Filter out deleted nodes from current node arrays
-		const deletedIds = new Set(deletedNodes.map(n => n.id));
-		blockNodes = blockNodes.filter(n => !deletedIds.has(n.id));
-		eventNodes = eventNodes.filter(n => !deletedIds.has(n.id));
-		annotationNodes = annotationNodes.filter(n => !deletedIds.has(n.id));
-
-		// Force sync edges from store after deletion
-		rebuildEdges(get(graphStore.connections));
-
-		isSyncing = false;
+		removeItems(deletedNodes.map(node => node.id), deletedEdges.map(edge => edge.id));
 	}
 
 	// Highlight the ports that can take a wire while it is dragged from a port

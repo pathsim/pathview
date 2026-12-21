@@ -4,7 +4,7 @@
  */
 
 import { writable, derived, get } from 'svelte/store';
-import { queueUpdateSetting, isActive as isMutationQueueActive } from '$lib/pyodide/mutationQueue';
+import { queueUpdateSetting, isActive as isMutationQueueActive } from '$lib/simulation/mutationQueue';
 
 const code = writable<string>('');
 const lastError = writable<string | null>(null);

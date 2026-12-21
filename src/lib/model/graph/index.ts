@@ -61,8 +61,6 @@ export const graphStore = {
 
 	// ==================== NODE OPERATIONS ====================
 	addNode: nodes.addNode,
-	removeNode: nodes.removeNode,
-	updateNodePosition: nodes.updateNodePosition,
 	updateNodeName: nodes.updateNodeName,
 	updateNodeColor: nodes.updateNodeColor,
 	updateNodeParams: nodes.updateNodeParams,
@@ -73,7 +71,6 @@ export const graphStore = {
 
 	// ==================== CONNECTION OPERATIONS ====================
 	addConnection: connections.addConnection,
-	removeConnection: connections.removeConnection,
 	getAllConnections: connections.getAllConnections,
 	updateConnectionWaypoints: connections.updateConnectionWaypoints,
 	updateConnectionLabel: connections.updateConnectionLabel,
@@ -89,8 +86,6 @@ export const graphStore = {
 	// ==================== ANNOTATION OPERATIONS ====================
 	addAnnotation: annotations.addAnnotation,
 	updateAnnotation: annotations.updateAnnotation,
-	updateAnnotationPosition: annotations.updateAnnotationPosition,
-	removeAnnotation: annotations.removeAnnotation,
 	getAnnotation: annotations.getAnnotation,
 
 	// ==================== BUS BLOCK OPERATIONS ====================

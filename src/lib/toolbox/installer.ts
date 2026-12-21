@@ -6,7 +6,7 @@
  */
 
 import { exec, evaluate, getBackendType } from '$lib/pyodide/backend';
-import type { BusStructure } from '$lib/types/nodes';
+import type { IntrospectedPorts } from '$lib/types/nodes';
 import { initPyodide } from '$lib/pyodide/bridge';
 import { TOOLBOX_PYTHON_HELPERS, TOOLBOX_HELPERS_SENTINEL } from './python';
 
@@ -16,14 +16,6 @@ export interface IntrospectedParam {
 	default: string | null;
 	type: string;
 	description: string;
-}
-
-/** Ports of a block as the introspector reports them */
-export interface IntrospectedPorts {
-	inputs: string[] | null; // null = variable ports, else the port labels in channel order
-	outputs: string[] | null;
-	inputBuses?: Record<string, BusStructure>;
-	outputBuses?: Record<string, BusStructure>;
 }
 
 /** Raw block metadata as returned by pathview_introspect_blocks. */

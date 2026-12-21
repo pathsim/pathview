@@ -2,8 +2,8 @@ import { get } from 'svelte/store';
 import type { EventInstance } from '$lib/events/types';
 import type { Position } from '$lib/types';
 import { eventRegistry } from '$lib/events/registry';
-import { currentEvents, removeItem, updateCurrentGraph, updateItem } from './graph/state';
-import { generateId } from './utils';
+import { currentEvents, updateCurrentGraph, updateItem } from './graph/state';
+import { generateId } from '$lib/stores/utils';
 
 export const eventStore = {
 	events: currentEvents,
@@ -18,14 +18,6 @@ export const eventStore = {
 		const event = { id: generateId(), type, name: definition.name, position, params: {} };
 		updateCurrentGraph(graph => ({ ...graph, events: [...(graph.events ?? []), event] }));
 		return event;
-	},
-
-	removeEvent(id: string): void {
-		removeItem('events', id);
-	},
-
-	updateEventPosition(id: string, position: Position): void {
-		updateItem('events', id, event => ({ ...event, position: { ...position } }));
 	},
 
 	updateEventName(id: string, name: string): void {

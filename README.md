@@ -197,9 +197,11 @@ Key files: `src/lib/routing/` (pathfinder, grid builder, route calculator)
 | **Flow Canvas** | SvelteFlow wrapper, node/edge sync | `components/FlowCanvas.svelte` |
 | **Flow Updater** | View control, animation triggers | `components/FlowUpdater.svelte` |
 | **Context Menus** | Right-click menus for nodes/canvas/plots | `components/ContextMenu.svelte`, `contextMenuBuilders.ts` |
-| **Graph Store** | Node/edge state, subsystem navigation | `stores/graph/` |
+| **Graph Store** | Node/edge state, subsystem navigation | `model/graph/` |
+| **Model edits** | Grouped changes, undo and redo | `model/edits.ts`, `model/history.ts` |
+| **Simulation updates** | Live edits and Python port discovery | `simulation/mutationQueue.ts`, `simulation/derivedPorts.ts` |
 | **View Actions** | Fit view, zoom, pan controls | `stores/viewActions.ts`, `stores/viewTriggers.ts` |
-| **Clipboard** | Copy/paste/duplicate operations | `stores/clipboard.ts` |
+| **Clipboard** | Copy/paste/duplicate operations | `model/clipboard.ts` |
 | **Plot Settings** | Per-trace and per-block plot options | `stores/plotSettings.ts` |
 | **Node Registry** | Block type definitions, parameters | `nodes/registry.ts` |
 | **Code Generation** | Graph → Python code | `pyodide/pathsimRunner.ts` |

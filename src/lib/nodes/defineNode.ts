@@ -4,6 +4,7 @@
  */
 
 import type { NodeTypeDefinition, ParamType, ParamDefinition, NodeShape, BusStructure, PortPolicy } from './types';
+import { portDefinitions } from '$lib/model/portDefinitions';
 import { PORT_COLORS } from '$lib/utils/colors';
 
 interface DefineNodeOptions {
@@ -51,19 +52,6 @@ interface DefineNodeOptions {
 			options?: string[];
 		}
 	>;
-}
-
-/**
- * Ports of a pathsim block in one direction from its introspected port labels:
- * a list gives ports named by their labels, fixed, or derived for a block whose
- * ports depend on its parameters, `null` variable ports
- */
-export function portsFromLabels(
-	labels: string[] | null | undefined,
-	portParameters?: string[]
-): { names: string[] | undefined; policy: PortPolicy } {
-	if (labels == null) return { names: undefined, policy: 'variable' };
-	return { names: labels, policy: portParameters?.length ? 'derived' : 'fixed' };
 }
 
 /**
@@ -116,20 +104,8 @@ export function defineNode(options: DefineNodeOptions): NodeTypeDefinition {
 		shape,
 
 		ports: {
-			inputs: inputs.map((portName) => ({
-				name: portName,
-				direction: 'input' as const,
-				color: PORT_COLORS.default,
-				...(labeled && inputPolicy !== 'variable' ? { key: portName } : {}),
-				...(inputBuses[portName] ? { bus: inputBuses[portName] } : {})
-			})),
-			outputs: outputs.map((portName) => ({
-				name: portName,
-				direction: 'output' as const,
-				color: PORT_COLORS.default,
-				...(labeled && outputPolicy !== 'variable' ? { key: portName } : {}),
-				...(outputBuses[portName] ? { bus: outputBuses[portName] } : {})
-			})),
+			inputs: portDefinitions('input', inputs, PORT_COLORS.default, labeled && inputPolicy !== 'variable', inputBuses),
+			outputs: portDefinitions('output', outputs, PORT_COLORS.default, labeled && outputPolicy !== 'variable', outputBuses),
 			minInputs,
 			minOutputs,
 			inputPolicy,

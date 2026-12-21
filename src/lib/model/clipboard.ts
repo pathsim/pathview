@@ -4,16 +4,16 @@
  */
 
 import { writable, get } from 'svelte/store';
-import type { SubsystemGraph } from '$lib/nodes/types';
-import { withPortStructure } from '$lib/nodes/ports';
+import type { SubsystemGraph } from '$lib/types/nodes';
+import { withPortStructure } from '$lib/model/ports';
 import type { Position } from '$lib/types';
-import { graphStore, regenerateGraphIds } from '$lib/stores/graph';
-import { eventStore } from '$lib/stores/events';
-import { historyStore } from '$lib/stores/history';
+import { graphStore, regenerateGraphIds } from '$lib/model/graph';
+import { removeItems } from './edits';
+import { historyStore } from '$lib/model/history';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { DUPLICATE_OFFSET } from '$lib/constants/layout';
 import { graphAt } from './graph/state';
-import { validateNodeTypes } from '$lib/schema/fileOps';
+import { validateNodeTypes } from './graph/helpers';
 import { nodeRegistry } from '$lib/nodes';
 import { GRID_SIZE } from '$lib/constants/grid';
 
@@ -163,17 +163,14 @@ function selectedGraph(): Required<SubsystemGraph> | null {
 async function copySelection(action: 'copy' | 'cut'): Promise<boolean> {
 	const graph = selectedGraph();
 	if (!graph) return false;
-	const center = calculateCenter([...graph.nodes, ...graph.events, ...graph.annotations]);
+	const items = [...graph.nodes, ...graph.events, ...graph.annotations];
+	const center = calculateCenter(items);
 	const content = { ...structuredClone(graph), center };
 	clipboard.set(content);
 
 	// Complete the edit before yielding to a selection or navigation change.
 	if (action === 'cut') {
-		historyStore.mutate(() => {
-			for (const node of graph.nodes) graphStore.removeNode(node.id);
-			for (const note of graph.annotations) graphStore.removeAnnotation(note.id);
-			for (const event of graph.events) eventStore.removeEvent(event.id);
-		});
+		removeItems(items.map(item => item.id));
 	}
 	await writeToSystemClipboard(content);
 	return true;

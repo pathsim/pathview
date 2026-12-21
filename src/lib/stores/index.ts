@@ -3,8 +3,8 @@
  */
 
 // Core state stores
-export { graphStore } from './graph';
-export { eventStore } from './events';
+export { graphStore } from '$lib/model/graph';
+export { eventStore } from '$lib/model/events';
 export { settingsStore } from './settings';
 export { themeStore } from './theme';
 export { consoleStore } from './console';

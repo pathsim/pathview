@@ -2,8 +2,8 @@
  * Node transformation utilities for rotation and flipping
  */
 
-import { graphStore } from '$lib/stores/graph';
-import { historyStore } from '$lib/stores/history';
+import { graphStore } from '$lib/model/graph';
+import { historyStore } from '$lib/model/history';
 import type { Node } from '@xyflow/svelte';
 
 /** Rotation values: 0=normal, 1=90°, 2=180°, 3=270° */

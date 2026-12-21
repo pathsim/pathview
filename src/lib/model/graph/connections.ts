@@ -2,7 +2,7 @@ import { get } from 'svelte/store';
 import type { Connection, Waypoint } from '$lib/types/nodes';
 import { currentNodes, currentConnections, currentPath, rootGraph, updateCurrentGraph } from './state';
 import { collectAllConnections, generateId } from './helpers';
-import { queueAddConnection } from '$lib/pyodide/mutationQueue';
+import { queueAddConnection } from '$lib/simulation/mutationQueue';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { analyzeBuses, busWiringProblem, containsBuses } from '$lib/bus/expand';
 import { addPort } from './ports';
@@ -51,15 +51,11 @@ export function addConnection(
 	return wire;
 }
 
-function editConnection(id: string, edit: (c: Connection) => Connection | null): void {
+function editConnection(id: string, edit: (c: Connection) => Connection): void {
 	updateCurrentGraph(graph => {
 		const connections = remapConnections(graph.connections, c => c.id === id ? edit(c) : c);
 		return graph.connections === connections ? graph : { ...graph, connections };
 	});
-}
-
-export function removeConnection(id: string): void {
-	editConnection(id, () => null);
 }
 
 export function getAllConnections(): { connection: Connection; subsystemId?: string }[] {

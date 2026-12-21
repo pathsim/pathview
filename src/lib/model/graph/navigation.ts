@@ -5,7 +5,7 @@
 import { get } from 'svelte/store';
 import { currentPath, rootGraph, selectedNodeIds } from './state';
 import { subsystemsOnPath } from './helpers';
-import { triggerFitView } from '../viewActions';
+import { triggerFitView } from '$lib/stores/viewActions';
 
 export function drillDown(subsystemId: string): void {
 	navigateToPath([...get(currentPath), subsystemId]);

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { fly } from 'svelte/transition';
-	import { graphStore } from '$lib/stores/graph';
+	import { graphStore } from '$lib/model/graph';
 	import Icon from '$lib/ui/Icon.svelte';
 
 	let breadcrumbs = $state<{ id: string; name: string }[]>([]);

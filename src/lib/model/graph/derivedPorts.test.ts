@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Connection, NodeInstance, PortInstance } from '$lib/nodes/types';
-import { graphStore } from '$lib/stores/graph';
+import { graphStore } from '$lib/model/graph';
 import { graphAt } from './state';
 import { createPorts } from './helpers';
 

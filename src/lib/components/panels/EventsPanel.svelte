@@ -2,8 +2,8 @@
 	import { onDestroy } from 'svelte';
 	import { eventRegistry, eventRegistryVersion } from '$lib/events/registry';
 	import type { EventTypeDefinition } from '$lib/events/types';
-	import { eventStore } from '$lib/stores/events';
-	import { historyStore } from '$lib/stores/history';
+	import { eventStore } from '$lib/model/events';
+	import { historyStore } from '$lib/model/history';
 	import { screenToFlow } from '$lib/stores/viewActions';
 	import { createHoverDetail } from '$lib/actions/hoverDetail.svelte';
 	import { createLibraryTreeStore } from '$lib/library/store';

@@ -4,7 +4,7 @@
  */
 
 import type { NodeInstance, PortDirection } from '$lib/nodes/types';
-import { nodePort } from '$lib/nodes/ports';
+import { nodePort } from '$lib/model/ports';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { blockImportPaths } from '$lib/nodes/generated/blocks';
 import { enginePath } from '$lib/constants/engine';

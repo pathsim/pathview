@@ -18,7 +18,7 @@
 
 import type { BusElement, BusStructure, Connection, NodeInstance, PortDirection } from '$lib/types/nodes';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
-import { nodePort } from '$lib/nodes/ports';
+import { nodePort } from '$lib/model/ports';
 
 /** Signals of a block port that is a carrier, null for a plain port */
 export function portBus(node: NodeInstance, direction: PortDirection, index: number): BusStructure {

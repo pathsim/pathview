@@ -3,8 +3,8 @@
 	import { useUpdateNodeInternals } from '@xyflow/svelte';
 	import { nodeColor as colorOf, type NodeInstance, type PortDirection } from '$lib/nodes';
 	import InlineInput from '$lib/components/InlineInput.svelte';
-	import { graphStore } from '$lib/stores/graph';
-	import { historyStore } from '$lib/stores/history';
+	import { graphStore } from '$lib/model/graph';
+	import { historyStore } from '$lib/model/history';
 	import { inlineEdit, editInline } from '$lib/stores/inlineEdit.svelte';
 	import { busCreatorSignals, busSelectorOptions } from '$lib/stores/busView.svelte';
 	import { selectedSignals } from '$lib/bus/expand';

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { graphStore } from '$lib/stores/graph';
-	import type { SubsystemTreeNode } from '$lib/stores/graph';
+	import { graphStore } from '$lib/model/graph';
+	import type { SubsystemTreeNode } from '$lib/model/graph';
 	import Icon from '$lib/ui/Icon.svelte';
 	import SubsystemTreeRow from './SubsystemTreeRow.svelte';
 

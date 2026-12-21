@@ -53,18 +53,3 @@ export {
 	type Backend,
 	type BackendState
 } from './backend';
-
-// Mutation queue for runtime graph changes
-export {
-	queueAddBlock,
-	queueRemoveBlock,
-	queueAddConnection,
-	queueRemoveConnection,
-	queueUpdateParam,
-	queueUpdateSetting,
-	hasPendingMutations,
-	isActive as isMutationQueueActive,
-	pendingMutationCount,
-	getNodeVar,
-	getConnVar
-} from './mutationQueue';

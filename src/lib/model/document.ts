@@ -1,8 +1,8 @@
 import { derived, get } from 'svelte/store';
 import { INITIAL_SIMULATION_SETTINGS, type GraphFile } from '$lib/nodes/types';
-import { graphStore } from './graph';
-import { settingsStore } from './settings';
-import { codeContextStore } from './codeContext';
+import { graphStore } from '$lib/model/graph';
+import { settingsStore } from '$lib/stores/settings';
+import { codeContextStore } from '$lib/stores/codeContext';
 
 // Read the full document once, including when a subsystem is open.
 // Validation and execution must use the same snapshot across async work.

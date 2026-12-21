@@ -1,16 +1,15 @@
 import { get } from 'svelte/store';
-import type { NodeInstance, SubsystemGraph } from '$lib/nodes/types';
+import type { NodeInstance, SubsystemGraph } from '$lib/types/nodes';
 import type { Position } from '$lib/types';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
-import { currentNodes, rootGraph, removeItem, updateCurrentGraph, updateItem, nodeOwner } from './state';
+import { currentNodes, rootGraph, updateCurrentGraph, updateItem, nodeOwner } from './state';
 import { collectAllNodes, createPorts, generateId } from './helpers';
 import { applyPortLabelSync } from './ports';
-import { remapConnections } from './remapConnections';
 import { triggerSelectNodes } from '$lib/stores/viewActions';
 import { getPortLabelConfigs } from '$lib/nodes/uiConfig';
-import { queueAddBlock, queueRemoveBlock, queueAddConnection, queueUpdateParam } from '$lib/pyodide/mutationQueue';
-import { deriveChangedPorts } from './derivedPorts';
+import { queueAddBlock, queueAddConnection, queueParameterChanges } from '$lib/simulation/mutationQueue';
+import { deriveChangedPorts } from '$lib/simulation/derivedPorts';
 
 /**
  * Add a new node to the current graph context
@@ -63,32 +62,6 @@ export function addNode(
 	return node;
 }
 
-/**
- * Remove a node from the current graph context
- */
-export function removeNode(id: string): void {
-	const node = getNode(id);
-	if (!node) return;
-
-	// Prevent deletion of Interface blocks
-	if (node.type === NODE_TYPES.INTERFACE) {
-		console.warn('Interface blocks cannot be deleted');
-		return;
-	}
-
-	removeItem('nodes', id, connections =>
-		remapConnections(connections, c => c.sourceNodeId === id || c.targetNodeId === id ? null : c)
-	);
-	queueRemoveBlock(id);
-}
-
-/**
- * Update a node's position
- */
-export function updateNodePosition(id: string, position: Position): void {
-	updateItem('nodes', id, node => ({ ...node, position: { ...position } }));
-}
-
 function updateAppearance(id: string, changes: Partial<Pick<NodeInstance, 'name' | 'color'>>): void {
 	const owner = nodeOwner(id);
 	if (owner) updateItem('nodes', owner.node.id, node => ({ ...node, ...changes }), owner.path);
@@ -110,15 +83,8 @@ export function updateNodeParams(id: string, params: Record<string, unknown>): v
 		return sync ? applyPortLabelSync(next) : next;
 	});
 
-	// Queue parameter mutations (no-op if no simulation active)
-	for (const [paramName, value] of Object.entries(params)) {
-		if (value === null || value === undefined || value === '') continue;
-		if (paramName.startsWith('_')) continue;
-		queueUpdateParam(id, paramName, String(value));
-	}
-
-	// Derive the ports of blocks whose ports depend on their parameters
-	deriveChangedPorts(id, Object.keys(params));
+	queueParameterChanges(id, params);
+	void deriveChangedPorts(id, Object.keys(params));
 }
 
 /**
