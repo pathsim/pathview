@@ -15,7 +15,6 @@
 	import { AUTOSAVE_KEY, kvGet, hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
 	import { loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile } from '$lib/schema/fileOps';
 	import type { GraphFile } from '$lib/nodes/types';
-	import { triggerFitView } from '$lib/stores/viewActions';
 	import { consoleStore } from '$lib/stores/console';
 
 	// Deep links (?model= / ?modelgh=) and explicit backend overrides
@@ -99,7 +98,6 @@
 					await loadGraphFile(file, { deferToolboxInstall: true, backendReady: new Promise(() => {}) });
 					preview = 'example';
 				}
-				setTimeout(() => triggerFitView(), 150);
 			} catch (e) {
 				console.warn('[landing] hero preview load failed:', e);
 				preview = 'example';
