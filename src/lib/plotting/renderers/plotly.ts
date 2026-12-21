@@ -4,7 +4,7 @@
 
 import type { ProcessedPlot, ProcessedTrace } from '../core/types';
 import { LINE_DASH_PLOTLY, MARKER_SYMBOL_PLOTLY } from '../core/constants';
-import { getCssVar, formatFrequency } from '../core/utils';
+import { getCssVar } from '../core/utils';
 
 // ============================================================
 // PLOTLY CONFIGURATION
@@ -89,22 +89,17 @@ export function toPlotlyTrace(
 }
 
 /**
- * Convert ProcessedTrace to Plotly ScatterData for spectrum (with custom hover)
- * @param trace - Processed trace data
- * @param frequencies - Original frequency values for hover labels
+ * Spectrum traces use their own frequency grid for both plotting and hover.
  */
 export function toPlotlySpectrumTrace(
-	trace: ProcessedTrace,
-	frequencies?: number[]
+	trace: ProcessedTrace
 ): Partial<Plotly.ScatterData> {
-	const plotlyTrace = toPlotlyTrace(trace, false);
+	const plotlyTrace = toPlotlyTrace(trace);
 
-	// Add frequency customdata for hover
-	if (!trace.ghost && frequencies) {
-		plotlyTrace.customdata = frequencies;
+	if (!trace.ghost) {
 		plotlyTrace.hovertemplate =
 			`<b style="color:${trace.style.color}">${trace.label}</b><br>` +
-			`f = %{customdata:.2f} Hz<br>mag = %{y:.4g}<extra></extra>`;
+			`f = %{x:.12~g} Hz<br>mag = %{y:.4g}<extra></extra>`;
 	}
 
 	return plotlyTrace;
@@ -184,16 +179,16 @@ export function getBaseLayout(): Partial<Plotly.Layout> {
  * Build Plotly layout from ProcessedPlot
  */
 export function toPlotlyLayout(plot: ProcessedPlot): Partial<Plotly.Layout> {
-	const { type, title, layout, frequencies } = plot;
+	const { type, title, layout } = plot;
 	const baseLayout = getBaseLayout();
 
 	// Axis labels
-	const xAxisTitle = type === 'scope' ? 'Time (s)' : 'Frequency (Hz)';
+	const xAxisTitle = type === 'scope' ? 'Time (s)' : `Frequency (Hz, ${layout.xAxisScale})`;
 	const yAxisLabel = type === 'scope'
 		? (title.toLowerCase().startsWith('scope') ? title : `Scope: ${title}`)
 		: (title.toLowerCase().startsWith('spectrum') ? title : `Spectrum: ${title}`);
 
-	const result: Partial<Plotly.Layout> = {
+	return {
 		...baseLayout,
 		xaxis: {
 			...baseLayout.xaxis,
@@ -206,29 +201,8 @@ export function toPlotlyLayout(plot: ProcessedPlot): Partial<Plotly.Layout> {
 			type: layout.yAxisScale
 		},
 		showlegend: layout.showLegend,
-		hovermode: 'closest' as const
+		hovermode: 'closest'
 	};
-
-	// Spectrum: add frequency tick labels
-	if (type === 'spectrum' && frequencies && frequencies.length > 0) {
-		const numTicks = Math.min(6, frequencies.length);
-		const step = Math.max(1, Math.floor((frequencies.length - 1) / (numTicks - 1)));
-		const tickvals: number[] = [];
-		const ticktext: string[] = [];
-
-		for (let i = 0; i < frequencies.length; i += step) {
-			tickvals.push(i);
-			ticktext.push(formatFrequency(frequencies[i]));
-		}
-		if (tickvals[tickvals.length - 1] !== frequencies.length - 1) {
-			tickvals.push(frequencies.length - 1);
-			ticktext.push(formatFrequency(frequencies[frequencies.length - 1]));
-		}
-
-		result.xaxis = { ...result.xaxis, tickvals, ticktext, tickangle: 0 };
-	}
-
-	return result;
 }
 
 /**

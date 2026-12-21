@@ -2,7 +2,7 @@
  * Utility functions for the plotting system
  */
 
-import type { TraceStyle, DecimationResult, DataBounds } from './types';
+import type { TraceStyle, DecimationResult, DataBounds, LayoutStyle } from './types';
 import { PREVIEW_TARGET_BUCKETS } from './constants';
 
 /**
@@ -107,9 +107,14 @@ export function decimateMinMax(
 }
 
 /**
- * Compute bounds from multiple data arrays
+ * Each axis spans all traces, including ghosts. Log axes only span positive values.
  */
-export function computeBounds(dataArrays: { x: number[]; y: number[] }[]): DataBounds {
+export function computeBounds(
+	dataArrays: { x: number[]; y: number[] }[],
+	{ xAxisScale, yAxisScale }: LayoutStyle
+): DataBounds {
+	const logX = xAxisScale === 'log';
+	const logY = yAxisScale === 'log';
 	let xMin = Infinity,
 		xMax = -Infinity;
 	let yMin = Infinity,
@@ -117,30 +122,24 @@ export function computeBounds(dataArrays: { x: number[]; y: number[] }[]): DataB
 
 	for (const { x, y } of dataArrays) {
 		for (let i = 0; i < x.length; i++) {
-			if (x[i] < xMin) xMin = x[i];
-			if (x[i] > xMax) xMax = x[i];
-			if (y[i] < yMin) yMin = y[i];
-			if (y[i] > yMax) yMax = y[i];
+			if (!logX || x[i] > 0) {
+				if (x[i] < xMin) xMin = x[i];
+				if (x[i] > xMax) xMax = x[i];
+			}
+			if (!logY || y[i] > 0) {
+				if (y[i] < yMin) yMin = y[i];
+				if (y[i] > yMax) yMax = y[i];
+			}
 		}
 	}
 
 	// Handle empty/invalid bounds
-	if (!isFinite(xMin)) xMin = 0;
+	if (!isFinite(xMin)) xMin = logX ? 1 : 0;
 	if (!isFinite(xMax)) xMax = 1;
-	if (!isFinite(yMin)) yMin = 0;
+	if (!isFinite(yMin)) yMin = logY ? 1 : 0;
 	if (!isFinite(yMax)) yMax = 1;
 
 	return { xMin, xMax, yMin, yMax };
-}
-
-/**
- * Format frequency for display (compact notation)
- */
-export function formatFrequency(freq: number): string {
-	if (freq >= 1e6) return (freq / 1e6).toFixed(1) + 'M';
-	if (freq >= 1e3) return (freq / 1e3).toFixed(1) + 'k';
-	if (freq >= 1) return freq.toFixed(1);
-	return freq.toExponential(1);
 }
 
 /**

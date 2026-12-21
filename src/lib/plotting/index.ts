@@ -42,7 +42,7 @@ export {
 	PREVIEW_PADDING
 } from './core/constants';
 
-export { isTraceVisible, decimateMinMax, computeBounds, formatFrequency, getCssVar } from './core/utils';
+export { isTraceVisible, decimateMinMax, computeBounds, getCssVar } from './core/utils';
 
 // Processing
 export { createRenderQueue, plotRenderQueue, type RenderQueue } from './processing/renderQueue';

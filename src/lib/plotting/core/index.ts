@@ -44,6 +44,5 @@ export {
 	isTraceVisible,
 	decimateMinMax,
 	computeBounds,
-	formatFrequency,
 	getCssVar
 } from './utils';

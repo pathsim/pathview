@@ -7,8 +7,7 @@ import type {
 	RawSpectrumData,
 	ProcessedPlot,
 	ProcessedTrace,
-	TraceStyle,
-	DataBounds
+	TraceStyle
 } from '../core/types';
 import { calculateGhostOpacity, getTraceColor } from '../core/constants';
 import { decimateMinMax, computeBounds } from '../core/utils';
@@ -53,9 +52,7 @@ function extractXY(
 		return { x: d.time || [], ys: d.signals || [], labels: d.labels };
 	} else {
 		const d = raw as RawSpectrumData;
-		// Use indices for x-axis (equal spacing)
-		const x = d.frequency ? Array.from({ length: d.frequency.length }, (_, i) => i) : [];
-		return { x, ys: d.magnitude || [], labels: d.labels };
+		return { x: d.frequency || [], ys: d.magnitude || [], labels: d.labels };
 	}
 }
 
@@ -118,7 +115,6 @@ export function processPlot(options: ProcessPlotOptions): ProcessedPlot {
 		options;
 
 	const traces: ProcessedTrace[] = [];
-	const allDataForBounds: { x: number[]; y: number[] }[] = [];
 	const totalGhosts = ghostData.length;
 
 	// Process ghost data (oldest to newest, so newest renders on top)
@@ -144,10 +140,7 @@ export function processPlot(options: ProcessPlotOptions): ProcessedPlot {
 				opacity
 			});
 
-			if (trace) {
-				traces.push(trace);
-				allDataForBounds.push({ x, y });
-			}
+			if (trace) traces.push(trace);
 		}
 	}
 
@@ -164,21 +157,9 @@ export function processPlot(options: ProcessPlotOptions): ProcessedPlot {
 
 				const trace = createProcessedTrace(sigIdx, x, y, label, settings, accentColor, null);
 
-				if (trace) {
-					traces.push(trace);
-					allDataForBounds.push({ x, y });
-				}
+				if (trace) traces.push(trace);
 			}
 		}
-	}
-
-	// Compute bounds from all data
-	const bounds: DataBounds = computeBounds(allDataForBounds);
-
-	// Extract frequencies for spectrum tick labels
-	let frequencies: number[] | undefined;
-	if (type === 'spectrum' && data) {
-		frequencies = (data as RawSpectrumData).frequency;
 	}
 
 	return {
@@ -191,7 +172,6 @@ export function processPlot(options: ProcessPlotOptions): ProcessedPlot {
 			yAxisScale: blockSettings.yAxisScale,
 			showLegend: blockSettings.showLegend
 		},
-		bounds,
-		frequencies
+		bounds: computeBounds(traces, blockSettings)
 	};
 }

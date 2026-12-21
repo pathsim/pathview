@@ -84,16 +84,8 @@ export interface ProcessedPlot {
 	/** Layout settings */
 	layout: LayoutStyle;
 
-	/** Pre-computed bounds (for consistent axis scaling) */
-	bounds: {
-		xMin: number;
-		xMax: number;
-		yMin: number;
-		yMax: number;
-	};
-
-	/** Spectrum-specific: frequency values for tick labels */
-	frequencies?: number[];
+	/** Bounds in data units for the selected axis scales. */
+	bounds: DataBounds;
 }
 
 // ============================================================
