@@ -3,6 +3,7 @@
  */
 
 import { get } from 'svelte/store';
+import type { RawPlotData } from '$lib/plotting';
 import { simulationState } from '$lib/pyodide/bridge';
 import { downloadCsv } from './download';
 
@@ -14,51 +15,24 @@ function sanitizeFilename(name: string): string {
 	return name.replace(INVALID_FILENAME_CHARS, '').trim() || 'export';
 }
 
-/** Generate CSV content from scope data */
-function generateScopeCsv(
-	time: number[],
-	signals: number[][],
-	labels?: string[]
-): string {
-	// Build header row
-	const headers = ['time'];
-	for (let i = 0; i < signals.length; i++) {
-		headers.push(labels?.[i] ?? `port_${i}`);
-	}
-
-	// Build data rows
-	const rows = [headers.join(',')];
-	for (let t = 0; t < time.length; t++) {
-		const row = [time[t].toString()];
-		for (let s = 0; s < signals.length; s++) {
-			row.push((signals[s][t] ?? '').toString());
-		}
-		rows.push(row.join(','));
-	}
-
-	return rows.join('\n');
+function escapeCsvHeader(header: string): string {
+	return /[,"\r\n]/.test(header) ? `"${header.replaceAll('"', '""')}"` : header;
 }
 
-/** Generate CSV content from spectrum data */
-function generateSpectrumCsv(
-	frequency: number[],
-	magnitude: number[][],
-	labels?: string[]
-): string {
-	// Build header row
-	const headers = ['frequency'];
-	for (let i = 0; i < magnitude.length; i++) {
-		headers.push(labels?.[i] ?? `port_${i}`);
+function generateRecordingCsv(data: RawPlotData): string {
+	const spectrum = 'frequency' in data;
+	const axis = spectrum ? data.frequency : data.time;
+	const traces = spectrum ? data.magnitude : data.signals;
+	const headers = [spectrum ? 'frequency' : 'time'];
+	for (let i = 0; i < traces.length; i++) {
+		const label = data.labels?.[i] ?? `port_${i}`;
+		headers.push(escapeCsvHeader(spectrum ? `magnitude(${label})` : label));
 	}
 
-	// Build data rows
+	const columns = [axis, ...traces];
 	const rows = [headers.join(',')];
-	for (let f = 0; f < frequency.length; f++) {
-		const row = [frequency[f].toString()];
-		for (let m = 0; m < magnitude.length; m++) {
-			row.push((magnitude[m][f] ?? '').toString());
-		}
-		rows.push(row.join(','));
+	for (let i = 0; i < axis.length; i++) {
+		rows.push(columns.map(column => column[i]).join(','));
 	}
 
 	return rows.join('\n');
@@ -91,7 +65,7 @@ export function exportScopeData(nodeId: string, nodeName: string): boolean {
 		return false;
 	}
 
-	const csv = generateScopeCsv(data.time, data.signals, data.labels);
+	const csv = generateRecordingCsv(data);
 	const filename = `${sanitizeFilename(nodeName || 'Scope')}.csv`;
 	downloadCsv(csv, filename);
 	return true;
@@ -108,7 +82,7 @@ export function exportSpectrumData(nodeId: string, nodeName: string): boolean {
 		return false;
 	}
 
-	const csv = generateSpectrumCsv(data.frequency, data.magnitude, data.labels);
+	const csv = generateRecordingCsv(data);
 	const filename = `${sanitizeFilename(nodeName || 'Spectrum')}.csv`;
 	downloadCsv(csv, filename);
 	return true;
