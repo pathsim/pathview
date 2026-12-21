@@ -4,4 +4,3 @@
 
 export * from './flowConverters';
 export * from './nodeTransforms';
-export * from './connectionUtils';

@@ -64,7 +64,9 @@ export function fromJSON(graph: SubsystemGraph, path: string[] = []): void {
 export function replaceGraph(snapshot: Required<SubsystemGraph>, path: string[]): void {
 	rootGraph.set(snapshot);
 	// An undo can remove the subsystem currently being viewed.
-	currentPath.set(subsystemsOnPath(snapshot.nodes, path).length === path.length ? path : []);
+	const next = subsystemsOnPath(snapshot.nodes, path).length === path.length ? path : [];
+	// Replaying a snapshot at the same level must not reset the routing scene.
+	if (next !== get(currentPath)) currentPath.set(next);
 	selectedNodeIds.set(new Set());
 }
 

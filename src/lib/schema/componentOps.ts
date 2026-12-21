@@ -13,7 +13,7 @@ import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { downloadJson } from '$lib/utils/download';
 import { collectRequiredToolboxes } from '$lib/toolbox';
 import { cleanNodeForExport } from './cleanParams';
-import { hasFileSystemAccess } from './fileOps';
+import { hasFileSystemAccess } from './handleStore';
 
 /**
  * Create a block component file from a node

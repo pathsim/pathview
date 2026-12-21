@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { eventRegistry, eventRegistryVersion } from '$lib/events/registry';
-	import type { EventTypeDefinition, EventInstance } from '$lib/events/types';
+	import type { EventTypeDefinition } from '$lib/events/types';
 	import { eventStore } from '$lib/stores/events';
-	import { graphStore } from '$lib/stores/graph';
 	import { historyStore } from '$lib/stores/history';
 	import { screenToFlow } from '$lib/stores/viewActions';
 	import { createHoverDetail } from '$lib/actions/hoverDetail.svelte';
@@ -29,12 +28,6 @@
 		return eventRegistry.getAll();
 	});
 
-	// Track if at root level
-	let isAtRoot = $state(true);
-	const unsubscribePath = graphStore.currentPath.subscribe((path) => {
-		isAtRoot = path.length === 0;
-	});
-
 	// Track drag state to prevent click after drag
 	let isDragging = $state(false);
 
@@ -46,7 +39,6 @@
 	onDestroy(() => {
 		hover.cleanup();
 		unsubscribeRegistry();
-		unsubscribePath();
 	});
 
 	const handleMouseEnter = (item: EventTypeDefinition) => hover.handleEnter(item);
@@ -55,31 +47,6 @@
 
 	export const keepDetailAlive = () => hover.keepAlive();
 	export const dismissDetail = () => hover.dismiss();
-
-	/**
-	 * Add an event at the current level (root or subsystem)
-	 */
-	function addEventAtCurrentLevel(type: string, position: { x: number; y: number }): void {
-		const typeDef = eventRegistry.get(type);
-		if (!typeDef) return;
-
-		historyStore.mutate(() => {
-			if (isAtRoot) {
-				// Root level: use eventStore
-				eventStore.addEvent(type, position);
-			} else {
-				// Subsystem level: use graphStore
-				const event: EventInstance = {
-					id: crypto.randomUUID(),
-					type,
-					name: typeDef.name,
-					position,
-					params: {}
-				};
-				graphStore.addSubsystemEvent(event);
-			}
-		});
-	}
 
 	// Handle drag start
 	function handleDragStart(event: DragEvent, eventType: EventTypeDefinition) {
@@ -107,7 +74,7 @@
 		} else {
 			// Default: add at center of viewport
 			const position = screenToFlow({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-			addEventAtCurrentLevel(eventType.type, position);
+			historyStore.mutate(() => eventStore.addEvent(eventType.type, position));
 		}
 	}
 </script>

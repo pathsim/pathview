@@ -3,45 +3,29 @@
  */
 
 import { get } from 'svelte/store';
-import { currentPath, selectedNodeIds } from './state';
+import { currentPath, rootGraph, selectedNodeIds } from './state';
+import { subsystemsOnPath } from './helpers';
 import { triggerFitView } from '../viewActions';
 
-/**
- * Drill down into a subsystem
- */
 export function drillDown(subsystemId: string): void {
-	currentPath.update(p => [...p, subsystemId]);
-	selectedNodeIds.set(new Set());
-	setTimeout(() => triggerFitView(), 0);
+	navigateToPath([...get(currentPath), subsystemId]);
 }
 
-/**
- * Go up one level
- */
 export function drillUp(): void {
-	currentPath.update(p => p.slice(0, -1));
-	selectedNodeIds.set(new Set());
-	setTimeout(() => triggerFitView(), 0);
+	navigateToPath(get(currentPath).slice(0, -1));
 }
 
-/**
- * Go to specific level (0 = root)
- */
 export function navigateTo(level: number): void {
-	const current = get(currentPath).length;
-	if (level === current) return;
-	currentPath.update(p => p.slice(0, level));
-	selectedNodeIds.set(new Set());
-	setTimeout(() => triggerFitView(), 0);
+	navigateToPath(get(currentPath).slice(0, level));
 }
 
-/**
- * Navigate directly to a specific path (for search)
- */
 export function navigateToPath(path: string[]): void {
-	currentPath.set(path);
+	const current = get(currentPath);
+	if (path.length === current.length && path.every((id, i) => id === current[i])) return;
+	if (subsystemsOnPath(get(rootGraph).nodes, path).length !== path.length) return;
+	currentPath.set([...path]);
 	selectedNodeIds.set(new Set());
-	setTimeout(() => triggerFitView(), 0);
+	triggerFitView();
 }
 
 /**

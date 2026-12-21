@@ -35,10 +35,10 @@
 	import { bottomPanels, PANEL_GAP, PANEL_HEIGHT, PANEL_TOGGLES_WIDTH, NAV_HEIGHT } from '$lib/ui/panels';
 	import { DEFAULT_SIMULATION_SETTINGS } from '$lib/nodes/types';
 	import { graphStore } from '$lib/stores/graph';
-	import { eventStore } from '$lib/stores/events';
+	import { model, hasModelContent } from '$lib/stores/model';
 	import { historyStore } from '$lib/stores/history';
 	import { settingsStore } from '$lib/stores/settings';
-	import { codeContextStore } from '$lib/stores/codeContext';
+	import { get } from 'svelte/store';
 	import { contextMenuStore, type ContextMenuTarget } from '$lib/stores/contextMenu';
 	import { openNodeDialog } from '$lib/stores/nodeDialog';
 	import { openEventDialog } from '$lib/stores/eventDialog';
@@ -46,11 +46,10 @@
 	import { pyodideState, simulationState, initPyodide, stopSimulation, continueStreamingSimulation, stageMutations, resetSimulation } from '$lib/pyodide/bridge';
 	import { pendingMutationCount } from '$lib/pyodide/mutationQueue';
 	import { resolveBackend } from '$lib/pyodide/backend';
-	import { runGraphStreamingSimulation, validateGraphSimulation, exportToPython } from '$lib/pyodide/pathsimRunner';
+	import { runGraphStreamingSimulation, validateGraphSimulation } from '$lib/pyodide/pathsimRunner';
 	import { consoleStore } from '$lib/stores/console';
-	import { newGraph, saveFile, saveAsFile, setupAutoSave, clearAutoSave, debouncedAutoSave, openImportDialog, importFromUrl, currentFileName, loadGraphFile, restoreFileRef, listRecentFiles, openRecentFile, installToolboxesForCurrentGraph } from '$lib/schema/fileOps';
-	import { AUTOSAVE_KEY, kvGet, hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
-	import type { GraphFile } from '$lib/nodes/types';
+	import { newGraph, saveFile, saveAsFile, setupAutoSave, clearAutoSave, openImportDialog, importFromUrl, currentFileName, readAutoSave, restoreAutoSave, listRecentFiles, openRecentFile, installToolboxesForCurrentGraph } from '$lib/schema/fileOps';
+	import { hasFileSystemAccess, type RecentFile } from '$lib/schema/handleStore';
 	import { confirmationStore } from '$lib/ui/confirmation';
 	import ConfirmationModal from '$lib/ui/ConfirmationModal.svelte';
 	import { triggerFitView, triggerZoomIn, triggerZoomOut, getViewportCenter, screenToFlow, triggerClearSelection, hasAnySelection, setFitViewPadding, triggerFlyInAnimation } from '$lib/stores/viewActions';
@@ -350,7 +349,6 @@
 	}
 
 	// App state
-	let nodeCount = $state(0);
 	let hiddenNodes = $state<import('$lib/nodes/types').NodeInstance[]>([]);
 	let hiddenMenuOpen = $state(false);
 	let hiddenOpenTimer: ReturnType<typeof setTimeout> | null = null;
@@ -425,7 +423,7 @@
 		// from the landing page (hero preview or recent file). The landing
 		// defers the toolbox install indefinitely (no backend runs there), so
 		// catch up once the backend is ready.
-		const prePopulated = graphStore.toJSON().nodes.length > 0;
+		const prePopulated = hasModelContent();
 
 		// The URL-param model load runs *parallel* to backend startup: fetch,
 		// parse, and graphStore.fromJSON happen immediately so the user sees
@@ -496,8 +494,7 @@
 			contextMenuTarget = state.target;
 		});
 
-		const unsubNodeCount = graphStore.nodesArray.subscribe((nodes) => {
-			nodeCount = nodes.length;
+		const unsubHiddenNodes = graphStore.nodesArray.subscribe((nodes) => {
 			hiddenNodes = nodes.filter((n) => n.params?.['_hidden']);
 		});
 
@@ -573,23 +570,7 @@
 			consoleLogCount = logs.length;
 		});
 
-		// Snapshot the previous session's autosave (if any) *before* setting up
-		// subscriptions, so the upcoming subscribe-fire / debounced writes
-		// cannot race-overwrite it in IDB while the user is still answering
-		// the Restore prompt. We keep the snapshot in memory and reload from
-		// there on confirm.
-		const initialAutosavePromise = kvGet<GraphFile>(AUTOSAVE_KEY);
-
-		// Setup periodic autosave (backup)
-		const cleanupAutoSave = setupAutoSave(30000);
-
-		// Setup immediate autosave on graph changes
-		const unsubNodes = graphStore.nodesArray.subscribe(() => {
-			debouncedAutoSave();
-		});
-		const unsubConnections = graphStore.connections.subscribe(() => {
-			debouncedAutoSave();
-		});
+		const cleanupAutoSave = setupAutoSave();
 
 		// Listen for simulation events from code editor
 		const handleRunSimulation = () => handleRun();
@@ -601,14 +582,11 @@
 		window.addEventListener('run-simulation', handleRunSimulation);
 		window.addEventListener('continue-simulation', handleContinueSimulation);
 
-		// Offer to restore the previous session's autosave. Skipped when a URL
-		// model is loading, when a landing intent (new/tour) applies, or when
-		// the graph is already populated â€” SPA navigation from the landing page
-		// arrives with the model (preview, recent file) already in the store.
+		// A model from the landing page is already in the store.
 		void (async () => {
-			const snapshot = await initialAutosavePromise;
-			if (!snapshot || urlModelConfig || urlIntent.isNew || urlIntent.tour) return;
-			if (nodeCount > 0) return;
+			if (prePopulated || urlModelConfig || urlIntent.isNew || urlIntent.tour) return;
+			const snapshot = await readAutoSave();
+			if (!snapshot || hasModelContent()) return;
 			const ok = await confirmationStore.show({
 				title: 'Restore last session?',
 				message: `${BRAND.name} found an autosaved version of your last session. Restore it?`,
@@ -617,11 +595,8 @@
 			});
 			if (ok) {
 				try {
-					await loadGraphFile(snapshot);
-					// Re-attach the file the session was working on (name +
-					// handle), so Save targets it again instead of a default.
-					await restoreFileRef(snapshot.metadata?.name !== 'Autosave' ? snapshot.metadata?.name : undefined);
-					setTimeout(() => triggerFitView(), 100);
+					await restoreAutoSave(snapshot);
+					triggerFitView();
 				} catch (e) {
 					console.warn('Failed to restore autosave:', e);
 					await clearAutoSave();
@@ -636,14 +611,12 @@
 			closeRecents();
 			unsubPinnedPreviews();
 			unsubContextMenu();
-			unsubNodeCount();
+			unsubHiddenNodes();
 			unsubPyodide();
 			unsubSimulation();
 			unsubConsole();
 			// Cleanup autosave subscriptions
 			cleanupAutoSave();
-			unsubNodes();
-			unsubConnections();
 			unsubSubsystemTree();
 			window.removeEventListener('run-simulation', handleRunSimulation);
 			window.removeEventListener('continue-simulation', handleContinueSimulation);
@@ -693,7 +666,7 @@
 					return;
 				case 'd':
 					event.preventDefault();
-					historyStore.mutate(() => graphStore.duplicateSelected());
+					clipboardStore.duplicate();
 					return;
 				case 'c':
 					if (!inputFocused) {
@@ -863,7 +836,7 @@
 
 		try {
 			// Run simulation
-			const { nodes, connections } = graphStore.toJSON();
+			const { nodes, connections, events, settings, code: codeContext } = get(model);
 			if (nodes.length === 0) {
 				statusText = 'Add nodes first';
 				return;
@@ -874,8 +847,6 @@
 				showConsole = true;
 				hasAutoOpenedConsole = true;
 			}
-
-			const codeContext = codeContextStore.getCode();
 
 			// Validate before running
 			try {
@@ -907,14 +878,7 @@
 
 			// Run streaming simulation
 			try {
-				const events = eventStore.toJSON();
-				await runGraphStreamingSimulation(
-					nodes,
-					connections,
-					settingsStore.get(),
-					codeContext,
-					events
-				);
+				await runGraphStreamingSimulation(nodes, connections, settings, codeContext, events);
 				// Auto-open results panel only on first run
 				if (!hasAutoOpenedPlot) {
 					showPlot = true;
@@ -951,7 +915,7 @@
 
 	// File operations
 	async function handleNew() {
-		if (nodeCount > 0) {
+		if (hasModelContent()) {
 			const confirmed = await confirmationStore.show({
 				title: 'Unsaved Changes',
 				message: 'Creating a new file will discard your current work. Continue?',
@@ -971,8 +935,7 @@
 		// Uses unified import system with built-in confirmation
 		const result = await openImportDialog();
 		if (result.success && result.type === 'model') {
-			// Trigger fit view after a brief delay to let nodes render
-			setTimeout(() => triggerFitView(), 100);
+			triggerFitView();
 		}
 	}
 
@@ -1016,7 +979,7 @@
 		closeRecents();
 		const result = await openRecentFile(id);
 		if (result.success && result.type === 'model') {
-			setTimeout(() => triggerFitView(), 100);
+			triggerFitView();
 		} else if (result.error) {
 			consoleStore.error(`[open recent] ${result.error}`);
 		}
@@ -1067,7 +1030,7 @@
 			backendReady
 		});
 		if (result.success) {
-			setTimeout(() => triggerFitView(), 100);
+			triggerFitView();
 		} else if (result.error) {
 			consoleStore.error(`Failed to load model from URL: ${url}`);
 			consoleStore.error(result.error);

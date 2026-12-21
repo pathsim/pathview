@@ -94,11 +94,6 @@ export async function kvDelete(key: string): Promise<void> {
 	await tx(KV_STORE, 'readwrite', (store) => store.delete(key));
 }
 
-export async function kvHas(key: string): Promise<boolean> {
-	const v = await tx<IDBValidKey | undefined>(KV_STORE, 'readonly', (store) => store.getKey(key));
-	return v !== undefined;
-}
-
 // ─── Recent files ──────────────────────────────────────────────────────────
 
 export async function recentsList(): Promise<RecentFile[]> {
@@ -137,5 +132,5 @@ export function recentIdFor(handle: FileSystemFileHandle): string {
 }
 
 export function hasFileSystemAccess(): boolean {
-	return typeof window !== 'undefined' && 'showOpenFilePicker' in window;
+	return typeof window !== 'undefined' && 'showOpenFilePicker' in window && 'showSaveFilePicker' in window;
 }

@@ -1,13 +1,11 @@
 <script lang="ts">
 	import FormField from '$lib/ui/FormField.svelte';
-	import { onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import { eventStore } from '$lib/stores/events';
 	import { historyStore } from '$lib/stores/history';
 	import { eventDialogStore, closeEventDialog } from '$lib/stores/eventDialog';
 	import { eventRegistry } from '$lib/events/registry';
 	import { graphStore } from '$lib/stores/graph';
-	import type { EventInstance } from '$lib/events/types';
 	import { generateSingleEventCode, sanitizeName } from '$lib/pyodide/pathsimRunner';
 	import { codeContextStore } from '$lib/stores/codeContext';
 	import { generateEventCodeHeader } from '$lib/utils/codePreviewHeader';
@@ -20,30 +18,8 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import { DEFAULT_NODE_COLOR } from '$lib/utils/colors';
 
-	// Get the event from store
-	let eventId = $state<string | null>(null);
-	let event = $state<EventInstance | null>(null);
-
-	const unsubscribeDialog = eventDialogStore.subscribe((id) => {
-		eventId = id;
-		if (id) {
-			event = eventStore.getEvent(id) || null;
-		} else {
-			event = null;
-		}
-	});
-
-	// Keep event updated when params change
-	const unsubscribeEvents = eventStore.eventsArray.subscribe((events) => {
-		if (eventId) {
-			event = events.find(e => e.id === eventId) || null;
-		}
-	});
-
-	onDestroy(() => {
-		unsubscribeDialog();
-		unsubscribeEvents();
-	});
+	const events = eventStore.events;
+	const event = $derived($eventDialogStore ? $events.get($eventDialogStore) : undefined);
 
 	// Get type definition
 	const typeDef = $derived(event ? eventRegistry.get(event.type) : null);
@@ -121,13 +97,13 @@
 </script>
 
 <DialogShell
-	open={!!(eventId && event && typeDef)}
+	open={!!(event && typeDef)}
 	onClose={closeEventDialog}
 	ariaLabelledby="dialog-title"
 	dialogClass="properties-dialog glass-panel"
 	dialogStyle="--node-color: {currentColor};"
 >
-	{#if eventId && event && typeDef}
+	{#if event && typeDef}
 		<div class="dialog-header">
 				<div class="node-info">
 					<input

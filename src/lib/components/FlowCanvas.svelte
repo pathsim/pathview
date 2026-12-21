@@ -20,12 +20,12 @@
 	import AnnotationNode from './nodes/AnnotationNode.svelte';
 	import OrthogonalEdge from './edges/OrthogonalEdge.svelte';
 	import FlowUpdater from './FlowUpdater.svelte';
+	import CanvasViewport from './canvas/CanvasViewport.svelte';
 	import { graphStore } from '$lib/stores/graph';
-	import { eventStore, setEventSelection } from '$lib/stores/events';
+	import { eventStore } from '$lib/stores/events';
 	import { selectedNodeIds as graphSelectedNodeIds } from '$lib/stores/graph/state';
 	import { historyStore } from '$lib/stores/history';
 	import { routingStore } from '$lib/stores/routing';
-	import type { Bounds } from '$lib/routing';
 	import type { Position } from '$lib/types/common';
 	import { themeStore } from '$lib/stores/theme';
 	import { clearSelectionTrigger, triggerPan, selectNodeTrigger, registerHasSelection, triggerFitView } from '$lib/stores/viewActions';
@@ -34,7 +34,7 @@
 	import { contextMenuStore } from '$lib/stores/contextMenu';
 	import { nodeUpdatesStore } from '$lib/stores/nodeUpdates';
 	import { assemblyAnimationTrigger } from '$lib/animation/assemblyAnimation';
-		import { nodeRegistry, registryVersion, nodeColor } from '$lib/nodes';
+	import { registryVersion, nodeColor } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { GRID_SIZE, SNAP_GRID, BACKGROUND_GAP } from '$lib/constants/grid';
 	import { commitPositions } from './canvas/positions';
@@ -48,7 +48,6 @@
 	import { CANVAS_MIN_ZOOM } from '$lib/constants/layout';
 	import { shallowEqualArray, shallowEqualRecord } from '$lib/utils/shallowEqual';
 	import type { NodeInstance, Connection, Annotation, PortInstance } from '$lib/nodes/types';
-	import type { EventInstance } from '$lib/events/types';
 
 	// Canvas utilities
 	import {
@@ -58,8 +57,7 @@
 		isBlockFlowNode,
 		rotateSelectedNodes,
 		flipSelectedNodesHorizontal,
-		flipSelectedNodesVertical,
-		findFirstAvailableInputPort
+		flipSelectedNodesVertical
 	} from './canvas';
 
 	interface Props {
@@ -97,6 +95,7 @@
 	}
 
 	let updater: FlowUpdater;
+	let viewport: CanvasViewport;
 
 	function handleArrowKey(event: KeyboardEvent) {
 		if (event.defaultPrevented) return;
@@ -210,7 +209,7 @@
 	registerHasSelection(() => nodes.some(n => n.selected));
 
 	// Subscribe to clear selection trigger - clears selection in SvelteFlow's nodes and edges
-	let lastClearSelectionTrigger = 0;
+	let lastClearSelectionTrigger = get(clearSelectionTrigger);
 	const unsubscribeClearSelection = clearSelectionTrigger.subscribe((trigger) => {
 		if (trigger > lastClearSelectionTrigger) {
 			lastClearSelectionTrigger = trigger;
@@ -219,58 +218,32 @@
 			edges = edges.map(e => ({ ...e, selected: false }));
 			// Also clear store selection state using direct setters
 			graphSelectedNodeIds.set(new Set());
-			setEventSelection(new Set());
 		}
 	});
 
 	// Subscribe to select node trigger - selects specific nodes in SvelteFlow
-	let lastSelectNodeTrigger = 0;
+	let lastSelectNodeTrigger = get(selectNodeTrigger).id;
 	const unsubscribeSelectNode = selectNodeTrigger.subscribe((trigger) => {
 		if (trigger.id > lastSelectNodeTrigger) {
 			lastSelectNodeTrigger = trigger.id;
 			const nodeIdsToSelect = new Set(trigger.nodeIds);
 
-			// Update selection in SvelteFlow's nodes array
-			nodes = nodes.map(n => {
-				if (nodeIdsToSelect.has(n.id)) {
-					return { ...n, selected: true };
-				} else if (!trigger.addToSelection) {
-					return { ...n, selected: false };
-				}
-				return n;
-			});
+			// A paste publishes its selection before Svelte has rendered the new nodes.
+			const selected = trigger.addToSelection
+				? new Set([...get(graphSelectedNodeIds), ...nodeIdsToSelect])
+				: nodeIdsToSelect;
+			graphSelectedNodeIds.set(selected);
+
+			// Publish one complete selection, even when the previous canvas has
+			// none of the newly inserted items yet.
+			nodes = mergeNodes(selected);
 
 			// Clear edge selection when selecting nodes
 			if (!trigger.addToSelection) {
 				edges = edges.map(e => ({ ...e, selected: false }));
 			}
-
-			// Sync to stores - note: we update stores directly here to avoid triggering again
-			syncSelectionToStores();
 		}
 	});
-
-	// Helper to sync SvelteFlow selection state to stores
-	// Uses direct setters to avoid triggering the selection trigger (which would loop)
-	function syncSelectionToStores() {
-		const selectedNodes = nodes.filter(n => n.selected);
-
-		// Build sets of selected IDs by type
-		const selectedBlockIds = new Set<string>();
-		const selectedEventIdSet = new Set<string>();
-
-		selectedNodes.forEach((node) => {
-			if (node.type === 'eventNode') {
-				selectedEventIdSet.add(node.id);
-			} else if (node.type !== 'annotation') {
-				selectedBlockIds.add(node.id);
-			}
-		});
-
-		// Update stores directly (bypasses trigger-based functions)
-		graphSelectedNodeIds.set(selectedBlockIds);
-		setEventSelection(selectedEventIdSet);
-	}
 
 	// Cleanup function - will add subscriptions as they're defined
 	const cleanups: (() => void)[] = [unsubscribeNodeUpdates, unsubscribeClearSelection, unsubscribeSelectNode];
@@ -288,17 +261,8 @@
 		blockNodes: () => nodes.filter(isBlockFlowNode),
 		node: (id) => nodeMap.get(id),
 		connections: () => get(graphStore.connections),
-		visibleBounds
+		visibleBounds: () => viewport?.visibleBounds() ?? null
 	});
-
-	// Visible canvas area in flow coordinates
-	function visibleBounds(): Bounds | null {
-		if (!canvasEl) return null;
-		const rect = canvasEl.getBoundingClientRect();
-		const topLeft = screenToFlow({ x: rect.left, y: rect.top });
-		const bottomRight = screenToFlow({ x: rect.right, y: rect.bottom });
-		return { x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
-	}
 
 	// Custom node types - will add more for different shapes
 	const nodeTypes: NodeTypes = {
@@ -327,20 +291,19 @@
 	// O(1) node lookup map — kept in sync with nodes array via $effect
 	let nodeMap = $derived(new Map(nodes.map(n => [n.id, n])));
 
-	// Merge block, event, and annotation nodes when any changes
-	// Preserve position and selection from SvelteFlow's current state (except during undo/redo)
-	$effect(() => {
-		const currentNodes = untrack(() => new Map(nodes.map(n => [n.id, n])));
+	function mergeNodes(selection?: Set<string>): Node[] {
+		const previous = untrack(() => new Map(nodes.map(node => [node.id, node])));
 		const restoring = historyStore.isRestoringState();
-
-		nodes = [...blockNodes, ...eventNodes, ...annotationNodes].map(n => {
-			const existing = currentNodes.get(n.id);
-			if (existing && !restoring) {
-				// Preserve SvelteFlow-managed state (position during drag, selection)
-				return { ...n, position: existing.position, selected: existing.selected };
-			}
-			return n;
+		return [...blockNodes, ...eventNodes, ...annotationNodes].map(node => {
+			const existing = previous.get(node.id);
+			const selected = selection ? selection.has(node.id) : !restoring && existing?.selected;
+			const position = existing && !restoring ? existing.position : node.position;
+			return { ...node, position, selected };
 		});
+	}
+
+	$effect(() => {
+		nodes = mergeNodes();
 	});
 
 	// Report measured block sizes to routing: the first measurement after mount and
@@ -408,24 +371,6 @@
 		prevNodeIds = currentNodeIds;
 	});
 
-	// Sync annotation dimensions when NodeResizer updates them
-	$effect(() => {
-		if (isSyncing) return;
-		nodes.forEach(node => {
-			if (node.type === 'annotation' && node.width && node.height) {
-				const annotation = graphStore.getAnnotation(node.id);
-				if (annotation && (annotation.width !== node.width || annotation.height !== node.height)) {
-					isSyncing = true;
-					graphStore.updateAnnotation(node.id, {
-						width: node.width,
-						height: node.height
-					});
-					isSyncing = false;
-				}
-			}
-		});
-	});
-
 	// Subscribe to current nodes (filtered by current navigation context)
 	cleanups.push(graphStore.nodes.subscribe((graphNodesMap: Map<string, NodeInstance>) => {
 		if (isSyncing) return;
@@ -450,7 +395,7 @@
 
 		// Check if there are actual changes
 		const hasAdditions = filteredGraphNodes.some(gn => !currentNodeIds.has(gn.id));
-		const hasRemovals = nodes.some(n => !newNodeIds.has(n.id));
+		const hasRemovals = nodes.some(n => isBlockFlowNode(n) && !newNodeIds.has(n.id));
 		const hasDataChanges = filteredGraphNodes.some(gn => {
 			const current = currentNodesMap.get(gn.id);
 			if (!current) return false;
@@ -565,37 +510,9 @@
 		}
 	}));
 
-	// Track current path and events
-	let currentPath: string[] = [];
-	let rootEvents: EventInstance[] = [];
-	let subsystemEvents: EventInstance[] = [];
-
-	// Update event nodes - show root events at root, subsystem events inside subsystems
-	// Note: No isSyncing check here - this only updates eventNodes array,
-	// doesn't write to stores, so no risk of infinite loops
-	function updateEventNodes() {
-		const events = currentPath.length === 0 ? rootEvents : subsystemEvents;
-		eventNodes = events.map(toEventNode);
-	}
-
-	// Subscribe to path changes
-	cleanups.push(graphStore.currentPath.subscribe((path) => {
-		currentPath = path;
-		updateEventNodes();
-		// Routes belong to one graph level; start over when navigating
-		routingSync.reset();
-	}));
-
-	// Subscribe to root-level events (eventStore)
-	cleanups.push(eventStore.eventsArray.subscribe((events: EventInstance[]) => {
-		rootEvents = events;
-		updateEventNodes();
-	}));
-
-	// Subscribe to subsystem events (graphStore)
-	cleanups.push(graphStore.subsystemEvents.subscribe((eventsMap: Map<string, EventInstance>) => {
-		subsystemEvents = Array.from(eventsMap.values());
-		updateEventNodes();
+	cleanups.push(graphStore.currentPath.subscribe(() => routingSync.reset()));
+	cleanups.push(eventStore.events.subscribe(events => {
+		eventNodes = Array.from(events.values(), toEventNode);
 	}));
 
 	// Subscribe to annotations (filtered by current navigation context)
@@ -725,15 +642,7 @@
 			// Only remove if the item actually exists in the store (guards against false deletions from navigation)
 			deletedNodes.forEach((node) => {
 				if (node.type === 'eventNode') {
-					if (graphStore.isAtRoot()) {
-						if (eventStore.getEvent(node.id)) {
-							eventStore.removeEvent(node.id);
-						}
-					} else {
-						if (graphStore.getSubsystemEvent(node.id)) {
-							graphStore.removeSubsystemEvent(node.id);
-						}
-					}
+					eventStore.removeEvent(node.id);
 				} else if (node.type === 'annotation') {
 					if (graphStore.getAnnotation(node.id)) {
 						graphStore.removeAnnotation(node.id);
@@ -806,82 +715,22 @@
 		return sourcePort === null || targetPort === null || busWireAllowed(connection.source, sourcePort, connection.target, targetPort);
 	}
 
-	// Handle new connections
 	function handleConnect(connection: FlowConnection) {
-		if (!connection.source || !connection.target) return;
-		if (!connection.sourceHandle || !connection.targetHandle) return;
-
-		const sourceMatch = connection.sourceHandle.match(/-output-(\d+)$/);
-		const targetMatch = connection.targetHandle.match(/-input-(\d+)$/);
-
-		if (sourceMatch && targetMatch) {
-			historyStore.mutate(() => {
-				const sourcePortIndex = parseInt(sourceMatch[1], 10);
-				let targetPortIndex = parseInt(targetMatch[1], 10);
-
-				// Check if the target port is already connected
-				const currentConnections = get(graphStore.connections);
-				const isPortOccupied = currentConnections.some(
-					(c) => c.targetNodeId === connection.target && c.targetPortIndex === targetPortIndex
-				);
-
-				if (isPortOccupied) {
-					// Find the first available port instead
-					const availablePort = findFirstAvailableInputPort(connection.target);
-
-					if (availablePort !== null) {
-						// Use the first available port
-						targetPortIndex = availablePort;
-					} else {
-						// No available port - check if we can create a new one
-						const graphNodes = get(graphStore.nodesArray);
-						const targetNode = graphNodes.find((n) => n.id === connection.target);
-						if (!targetNode) return;
-
-						const typeDef = nodeRegistry.get(targetNode.type);
-						if (!typeDef || typeDef.ports.inputPolicy !== 'variable') {
-							// Can't create new port, abort
-							return;
-						}
-
-						// Create a new port and use it
-						graphStore.addInputPort(connection.target);
-						targetPortIndex = targetNode.inputs.length; // The new port index
-					}
-				}
-
-				// addConnection uses current navigation context automatically
-				graphStore.addConnection(
-					connection.source,
-					sourcePortIndex,
-					connection.target,
-					targetPortIndex
-				);
-			});
-		}
+		const sourcePort = HANDLE_ID.parseIndex(connection.sourceHandle ?? '', 'output');
+		const targetPort = HANDLE_ID.parseIndex(connection.targetHandle ?? '', 'input');
+		if (sourcePort === null || targetPort === null) return;
+		historyStore.mutate(() =>
+			graphStore.addConnection(connection.source, sourcePort, connection.target, targetPort)
+		);
 	}
 
-	// Handle selection changes - sync from SvelteFlow to stores
-	// Uses direct setters to avoid triggering back to SvelteFlow
-	function handleSelectionChange({ nodes: selectedNodes }: { nodes: Node[]; edges: Edge[] }) {
-		const selectedBlockIds = new Set<string>();
-		const selectedEventIdSet = new Set<string>();
+	function handleSelectionChange({ nodes: selected }: { nodes: Node[] }) {
 		const selectedColors = new Map<string, string>();
-
-		selectedNodes?.forEach((node) => {
-			if (node.type === 'eventNode') {
-				selectedEventIdSet.add(node.id);
-			} else {
-				// Both regular nodes and annotations go into selectedBlockIds
-				selectedBlockIds.add(node.id);
-				if (node.type !== 'annotation') selectedColors.set(node.id, nodeColor(node.data as NodeInstance));
-			}
-		});
+		for (const node of selected) {
+			if (isBlockFlowNode(node)) selectedColors.set(node.id, nodeColor(node.data as NodeInstance));
+		}
 		edgeHighlighter.select(selectedColors);
-
-		// Update stores directly (bypasses trigger-based functions)
-		graphSelectedNodeIds.set(selectedBlockIds);
-		setEventSelection(selectedEventIdSet);
+		graphSelectedNodeIds.set(new Set(selected.map(node => node.id)));
 	}
 
 	// Track file drag state for drop zone indicator
@@ -923,9 +772,6 @@
 			event.dataTransfer.dropEffect = 'copy';
 		}
 	}
-
-	// Reference to flow canvas for coordinate conversion
-	let canvasEl: HTMLDivElement;
 
 	// Context menu handlers - SvelteFlow passes { event, node/edge } objects
 	function handleNodeContextMenu({ event, node }: { event: MouseEvent; node: Node }) {
@@ -979,7 +825,6 @@
 <svelte:window onkeydown={readonly ? undefined : handleKeydown} />
 
 <div
-	bind:this={canvasEl}
 	class="flow-canvas"
 	role="application"
 	aria-label="Flow canvas"
@@ -1038,12 +883,12 @@
 		zoomOnScroll={!readonly}
 		zoomOnPinch={!readonly}
 		preventScrolling={!readonly}
-		fitView={readonly}
 		zoomOnDoubleClick={false}
 		elevateEdgesOnSelect={false}
 		proOptions={{ hideAttribution: true }}
 	>
-		<FlowUpdater bind:this={updater} pendingUpdates={pendingNodeUpdates} onUpdatesProcessed={clearPendingUpdates} embedded={readonly} />
+		<CanvasViewport bind:this={viewport} embedded={readonly} />
+		<FlowUpdater bind:this={updater} pendingUpdates={pendingNodeUpdates} onUpdatesProcessed={clearPendingUpdates} />
 		<Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} size={1} />
 	</SvelteFlow>
 </div>
