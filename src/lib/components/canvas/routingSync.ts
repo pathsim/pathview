@@ -111,6 +111,29 @@ export function createRoutingSync(source: RoutingSyncSource) {
 		return requests;
 	}
 
+	/** Send nodes at (possibly dragged) positions together with their connections */
+	function syncNodes(ids: Iterable<string>, positions?: Map<string, Position>): void {
+		const entries: [string, SceneNode][] = [];
+		for (const id of ids) {
+			const node = source.node(id);
+			if (node && isBlockFlowNode(node)) entries.push([id, sceneNodeOf(node, positions?.get(id))]);
+		}
+		const { changed } = routingStore.diffNodes(entries, false);
+		if (changed.length === 0) return;
+
+		const affected = new Map<string, Connection>();
+		collectAttached(
+			changed.map(([id]) => id),
+			affected
+		);
+		routingStore.send({
+			nodes: changed,
+			removedNodes: [],
+			requests: requestsOf(affected.values(), positions),
+			removedRequests: []
+		});
+	}
+
 	return {
 		/** Compare the whole canvas with what the routing engine knows and send the differences */
 		syncAll(): void {
@@ -143,27 +166,12 @@ export function createRoutingSync(source: RoutingSyncSource) {
 			);
 		},
 
-		/** Send nodes at (possibly dragged) positions together with their connections */
-		syncNodes(ids: Iterable<string>, positions?: Map<string, Position>): void {
-			const entries: [string, SceneNode][] = [];
-			for (const id of ids) {
-				const node = source.node(id);
-				if (node && isBlockFlowNode(node)) entries.push([id, sceneNodeOf(node, positions?.get(id))]);
-			}
-			const { changed } = routingStore.diffNodes(entries, false);
-			if (changed.length === 0) return;
+		syncNodes,
 
-			const affected = new Map<string, Connection>();
-			collectAttached(
-				changed.map(([id]) => id),
-				affected
-			);
-			routingStore.send({
-				nodes: changed,
-				removedNodes: [],
-				requests: requestsOf(affected.values(), positions),
-				removedRequests: []
-			});
+		/** A drag can end before the node binding updates. Route both endpoints at their final positions. */
+		syncMoved(moved: Node[]): void {
+			const positions = new Map(moved.filter(isBlockFlowNode).map(node => [node.id, node.position]));
+			syncNodes(positions.keys(), positions);
 		},
 
 		/** Forget the scene, e.g. when navigating into a subsystem */

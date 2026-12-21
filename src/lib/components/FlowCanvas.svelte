@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { get } from 'svelte/store';
+	import { derived, get } from 'svelte/store';
 	import { onDestroy, untrack } from 'svelte';
 	import {
 		SvelteFlow,
@@ -33,7 +33,6 @@
 	import { dropTargetBridge } from '$lib/stores/dropTargetBridge';
 	import { contextMenuStore } from '$lib/stores/contextMenu';
 	import { nodeUpdatesStore } from '$lib/stores/nodeUpdates';
-	import { assemblyAnimationTrigger } from '$lib/animation/assemblyAnimation';
 	import { registryVersion, nodeColor } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { GRID_SIZE, SNAP_GRID, BACKGROUND_GAP } from '$lib/constants/grid';
@@ -47,7 +46,7 @@
 	import { createEdgeHighlighter } from '$lib/stores/edgeHighlight';
 	import { CANVAS_MIN_ZOOM } from '$lib/constants/layout';
 	import { shallowEqualArray, shallowEqualRecord } from '$lib/utils/shallowEqual';
-	import type { NodeInstance, Connection, Annotation, PortInstance } from '$lib/nodes/types';
+	import type { NodeInstance, Annotation, PortInstance } from '$lib/nodes/types';
 
 	// Canvas utilities
 	import {
@@ -180,11 +179,7 @@
 			updatedNodes = flipSelectedNodesVertical(nodes);
 		}
 
-		if (updatedNodes.length > 0) {
-			pendingNodeUpdates = [...updatedNodes];
-			// Report rotated/flipped nodes to routing after FlowUpdater processes
-			setTimeout(() => routingSync.syncNodes(updatedNodes), 0);
-		}
+		queueNodeUpdates(updatedNodes);
 	}
 
 	// Track port counts to detect changes - used to force node re-renders
@@ -200,7 +195,7 @@
 	// Subscribe to external node updates (e.g., from context menu rotation)
 	const unsubscribeNodeUpdates = nodeUpdatesStore.subscribe((updates) => {
 		if (updates.length > 0) {
-			pendingNodeUpdates = [...pendingNodeUpdates, ...updates];
+			queueNodeUpdates(updates);
 			nodeUpdatesStore.clear();
 		}
 	});
@@ -252,8 +247,13 @@
 		if (routingContextTimer !== null) clearTimeout(routingContextTimer);
 	});
 
-	function clearPendingUpdates() {
+	function queueNodeUpdates(ids: string[]) {
+		if (ids.length) pendingNodeUpdates = [...new Set([...pendingNodeUpdates, ...ids])];
+	}
+
+	function syncUpdatedNodes(ids: string[]) {
 		pendingNodeUpdates = [];
+		routingSync.syncNodes(ids);
 	}
 
 	// Routing: the scene is diffed here and routed by the routing engine in a worker
@@ -324,16 +324,6 @@
 		}
 		if (changed.size > 0) untrack(() => routingSync.syncNodes(changed));
 	});
-
-	// On model load, resync once the assembly animation has settled all measurements
-	let lastAssemblyTrigger = 0;
-	const unsubAssembly = assemblyAnimationTrigger.subscribe((v) => {
-		if (v > lastAssemblyTrigger) {
-			lastAssemblyTrigger = v;
-			setTimeout(() => routingSync.syncAll(), 400);
-		}
-	});
-	onDestroy(() => unsubAssembly());
 
 	// Track if we're currently syncing to prevent loops
 	let isSyncing = false;
@@ -496,11 +486,7 @@
 		scheduleRoutingUpdate();
 
 		// Queue node internal updates for nodes with changed ports/rotation
-		if (nodesToUpdate.length > 0) {
-			pendingNodeUpdates = [...nodesToUpdate];
-			// Report affected nodes to routing after FlowUpdater processes
-			setTimeout(() => routingSync.syncNodes(nodesToUpdate), 0);
-		}
+		queueNodeUpdates(nodesToUpdate);
 
 		// Mark initial load as complete after first non-empty sync
 		if (filteredGraphNodes.length > 0 && !initialLoadComplete) {
@@ -520,23 +506,22 @@
 		annotationNodes = Array.from(annotationsMap.values()).map(toAnnotationNode);
 	}));
 
-	// Compute the set of node IDs currently visible (not `_hidden`). Read on
-	// every edge rebuild so connections to hidden nodes can be filtered out.
-	function getVisibleNodeIds(): Set<string> {
-		const graphNodesMap = get(graphStore.nodes);
-		const ids = new Set<string>();
-		for (const n of graphNodesMap.values()) {
-			if (!n.params?.['_hidden']) ids.add(n.id);
-		}
-		return ids;
-	}
-
 	// Edge highlights for the hovered handle and selected node, computed centrally
 	const edgeHighlighter = createEdgeHighlighter(() => edges);
 	cleanups.push(edgeHighlighter.destroy);
 
-	function rebuildEdges(connections: Connection[]): void {
-		const visibleIds = getVisibleNodeIds();
+	// Visibility follows node edits, and toolbox registration can change carrier ports.
+	// Subscribe once so mounting a populated canvas analyzes the model only once.
+	const edgeInputs = derived(
+		[graphStore.nodes, graphStore.connections, registryVersion],
+		([blocks, connections]) => ({ blocks, connections })
+	);
+	cleanups.push(edgeInputs.subscribe(({ blocks, connections }) => {
+		if (isSyncing) return;
+		const visibleIds = new Set<string>();
+		for (const node of blocks.values()) {
+			if (!node.params?.['_hidden']) visibleIds.add(node.id);
+		}
 		const currentEdgeSelection = new Map(edges.map((e) => [e.id, e.selected]));
 		// Bus wires and bus block signal names follow the same graph changes as the edges
 		updateBusView(graphStore.toJSON(), graphStore.getCurrentPath(), connections);
@@ -548,31 +533,8 @@
 				return edge;
 			});
 		edgeHighlighter.refresh();
-	}
-
-	// Subscribe to current connections (filtered by current navigation context)
-	cleanups.push(graphStore.connections.subscribe((connections: Connection[]) => {
-		if (isSyncing) return;
-		rebuildEdges(connections);
-		// Recalculate routes when connections change
-		// Debounced to coalesce rapid changes (paste, undo, bulk operations)
-		scheduleRoutingUpdate();
 	}));
-
-	// When `_hidden` flips on a node, the connections store doesn't fire — the
-	// connections themselves are unchanged. Subscribe to the nodes store too
-	// and rebuild edges so newly hidden/visible nodes' edges follow along.
-	cleanups.push(graphStore.nodes.subscribe(() => {
-		if (isSyncing) return;
-		rebuildEdges(get(graphStore.connections));
-	}));
-
-	// Carrier ports are buses by their type definition, so a toolbox registered
-	// after the model was loaded changes which wires carry a bus
-	cleanups.push(registryVersion.subscribe(() => {
-		if (isSyncing) return;
-		rebuildEdges(get(graphStore.connections));
-	}));
+	cleanups.push(graphStore.connections.subscribe(scheduleRoutingUpdate));
 
 	// Track last snapped positions during drag for discrete routing updates
 	let lastDraggedPositions = new Map<string, { x: number; y: number }>();
@@ -620,7 +582,7 @@
 		} finally {
 			isSyncing = false;
 		}
-		scheduleRoutingUpdate();
+		routingSync.syncMoved(moved);
 	}
 
 	// A selection drag has no target node. Both drag modes supply all final positions.
@@ -830,7 +792,7 @@
 		proOptions={{ hideAttribution: true }}
 	>
 		<CanvasViewport bind:this={viewport} embedded={readonly} />
-		<FlowUpdater bind:this={updater} pendingUpdates={pendingNodeUpdates} onUpdatesProcessed={clearPendingUpdates} />
+		<FlowUpdater bind:this={updater} pendingUpdates={pendingNodeUpdates} onUpdatesProcessed={syncUpdatedNodes} />
 		<Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} size={1} />
 	</SvelteFlow>
 </div>

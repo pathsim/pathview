@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { useStore, useSvelteFlow, useUpdateNodeInternals } from '@xyflow/svelte';
 	import { graphStore } from '$lib/model/graph';
 	import { eventStore } from '$lib/model/events';
@@ -11,7 +11,7 @@
 
 	interface Props {
 		pendingUpdates: string[];
-		onUpdatesProcessed: () => void;
+		onUpdatesProcessed: (ids: string[]) => void;
 	}
 
 	let { pendingUpdates, onUpdatesProcessed }: Props = $props();
@@ -87,18 +87,13 @@
 		});
 	});
 
-	// Process pending node internal updates
+	// Svelte runs the effect after the DOM update. Refresh all changed handles together.
 	$effect(() => {
-		if (pendingUpdates.length > 0) {
-			// Use setTimeout to ensure DOM has updated
-			setTimeout(() => {
-				pendingUpdates.forEach((id) => {
-					if (typeof updateNodeInternals === 'function') {
-						updateNodeInternals(id);
-					}
-				});
-				onUpdatesProcessed();
-			}, 10);
-		}
+		const ids = pendingUpdates;
+		if (!ids.length) return;
+		untrack(() => {
+			updateNodeInternals(ids);
+			onUpdatesProcessed(ids);
+		});
 	});
 </script>
