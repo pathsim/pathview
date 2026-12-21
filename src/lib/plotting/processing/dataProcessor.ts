@@ -2,16 +2,9 @@
  * Data processor for converting raw simulation data to render-ready format
  */
 
-import type {
-	RawScopeData,
-	RawSpectrumData,
-	ProcessedPlot,
-	ProcessedTrace,
-	TraceStyle,
-	DataBounds
-} from '../core/types';
+import type { RawPlotData, ProcessedPlot, ProcessedTrace, TraceStyle } from '../core/types';
 import { calculateGhostOpacity, getTraceColor } from '../core/constants';
-import { decimateMinMax, computeBounds } from '../core/utils';
+import { decimateMinMax, computeBounds, isTraceVisible, recordingColumns } from '../core/utils';
 import type { TraceSettings, BlockSettings } from '$lib/stores/plotSettings';
 
 // ============================================================
@@ -26,9 +19,9 @@ export interface ProcessPlotOptions {
 	/** Display title */
 	title: string;
 	/** Current simulation data (null if no data yet) */
-	data: RawScopeData | RawSpectrumData | null;
+	data: RawPlotData | null;
 	/** Ghost data from previous runs */
-	ghostData: (RawScopeData | RawSpectrumData)[];
+	ghostData: RawPlotData[];
 	/** Function to get trace settings for a signal index */
 	getTraceSettings: (signalIndex: number) => TraceSettings;
 	/** Block settings for this node */
@@ -42,24 +35,6 @@ export interface ProcessPlotOptions {
 // ============================================================
 
 /**
- * Extract x/y arrays from raw plot data
- */
-function extractXY(
-	raw: RawScopeData | RawSpectrumData,
-	type: 'scope' | 'spectrum'
-): { x: number[]; ys: number[][]; labels?: string[] } {
-	if (type === 'scope') {
-		const d = raw as RawScopeData;
-		return { x: d.time || [], ys: d.signals || [], labels: d.labels };
-	} else {
-		const d = raw as RawSpectrumData;
-		// Use indices for x-axis (equal spacing)
-		const x = d.frequency ? Array.from({ length: d.frequency.length }, (_, i) => i) : [];
-		return { x, ys: d.magnitude || [], labels: d.labels };
-	}
-}
-
-/**
  * Create a processed trace from raw data
  */
 function createProcessedTrace(
@@ -71,17 +46,8 @@ function createProcessedTrace(
 	accentColor: string,
 	ghostInfo: ProcessedTrace['ghost']
 ): ProcessedTrace | null {
-	const color = getTraceColor(signalIndex, accentColor);
-
-	const style: TraceStyle = {
-		lineStyle: traceSettings.lineStyle,
-		markerStyle: traceSettings.markerStyle,
-		color,
-		visible: traceSettings.lineStyle !== null || traceSettings.markerStyle !== null
-	};
-
-	// Skip invisible traces
-	if (!style.visible) return null;
+	const style: TraceStyle = { ...traceSettings, color: getTraceColor(signalIndex, accentColor) };
+	if (!isTraceVisible(style)) return null;
 
 	// Decimate for preview
 	const decimated = decimateMinMax(x, y);
@@ -118,68 +84,30 @@ export function processPlot(options: ProcessPlotOptions): ProcessedPlot {
 		options;
 
 	const traces: ProcessedTrace[] = [];
-	const allDataForBounds: { x: number[]; y: number[] }[] = [];
 	const totalGhosts = ghostData.length;
 
-	// Process ghost data (oldest to newest, so newest renders on top)
-	for (let ghostIdx = totalGhosts - 1; ghostIdx >= 0; ghostIdx--) {
-		const ghost = ghostData[ghostIdx];
-		if (!ghost) continue;
+	function appendRun(run: RawPlotData, ghost: ProcessedTrace['ghost']) {
+		const { axis, traces: signals } = recordingColumns(run);
+		if (!axis.length) return;
 
-		const { x, ys, labels } = extractXY(ghost, type);
-		if (x.length === 0) continue;
-
-		const opacity = calculateGhostOpacity(ghostIdx, totalGhosts);
-
-		for (let sigIdx = 0; sigIdx < ys.length; sigIdx++) {
-			const y = ys[sigIdx];
-			if (!y || y.length === 0) continue;
-
-			const label = labels?.[sigIdx] ?? `port ${sigIdx}`;
-			const settings = getTraceSettings(sigIdx);
-
-			const trace = createProcessedTrace(sigIdx, x, y, label, settings, accentColor, {
-				index: ghostIdx,
-				total: totalGhosts,
-				opacity
-			});
-
-			if (trace) {
-				traces.push(trace);
-				allDataForBounds.push({ x, y });
-			}
+		for (let i = 0; i < signals.length; i++) {
+			const y = signals[i];
+			if (!y?.length) continue;
+			const label = run.labels?.[i] ?? `port ${i}`;
+			const trace = createProcessedTrace(i, axis, y, label, getTraceSettings(i), accentColor, ghost);
+			if (trace) traces.push(trace);
 		}
 	}
 
-	// Process main data
-	if (data) {
-		const { x, ys, labels } = extractXY(data, type);
-		if (x.length > 0) {
-			for (let sigIdx = 0; sigIdx < ys.length; sigIdx++) {
-				const y = ys[sigIdx];
-				if (!y || y.length === 0) continue;
-
-				const label = labels?.[sigIdx] ?? `port ${sigIdx}`;
-				const settings = getTraceSettings(sigIdx);
-
-				const trace = createProcessedTrace(sigIdx, x, y, label, settings, accentColor, null);
-
-				if (trace) {
-					traces.push(trace);
-					allDataForBounds.push({ x, y });
-				}
-			}
-		}
+	// Draw older runs first so the current traces stay on top.
+	for (let index = totalGhosts - 1; index >= 0; index--) {
+		appendRun(ghostData[index], {
+			index,
+			total: totalGhosts,
+			opacity: calculateGhostOpacity(index, totalGhosts)
+		});
 	}
-
-	// Compute bounds from all data
-	const bounds: DataBounds = computeBounds(allDataForBounds);
-
-	// Extract frequencies for spectrum tick labels
-	let frequencies: number[] | undefined;
-	if (type === 'spectrum' && data) {
-		frequencies = (data as RawSpectrumData).frequency;
-	}
+	if (data) appendRun(data, null);
 
 	return {
 		nodeId,
@@ -191,7 +119,6 @@ export function processPlot(options: ProcessPlotOptions): ProcessedPlot {
 			yAxisScale: blockSettings.yAxisScale,
 			showLegend: blockSettings.showLegend
 		},
-		bounds,
-		frequencies
+		bounds: computeBounds(traces, blockSettings)
 	};
 }

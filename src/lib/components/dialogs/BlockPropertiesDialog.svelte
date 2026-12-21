@@ -20,8 +20,8 @@
 	import { DEFAULT_NODE_COLOR } from '$lib/utils/colors';
 	import { exportComponent } from '$lib/schema/componentOps';
 	import { NODE_TYPES, RECORDING_TYPES } from '$lib/constants/nodeTypes';
-	import { exportRecordingData } from '$lib/utils/csvExport';
-	import { createRecordingDataState } from '$lib/stores/recordingData.svelte';
+	import { exportableRecording, exportRecordingData } from '$lib/utils/csvExport';
+	import { simulationState } from '$lib/pyodide/bridge';
 	import { getPortLabelConfigs } from '$lib/nodes/uiConfig';
 	import { PORT_NAME } from '$lib/constants/handles';
 	import { analyzeBuses, selectedSignals, signalPaths } from '$lib/bus/expand';
@@ -82,7 +82,6 @@
 		unsubscribeDialog();
 		unsubscribeNodes();
 		unsubscribeTheme();
-		recordingData.destroy();
 		destroyEditor();
 	});
 
@@ -244,14 +243,8 @@
 	// Check if node is a recording node (Scope or Spectrum)
 	const isRecordingNode = $derived(!!node && RECORDING_TYPES.has(node.type));
 
-	// Shared recording data state (for CSV export button)
-	const recordingData = createRecordingDataState();
-
-	// Reactively check if exportable data exists
 	const hasData = $derived(
-		nodeId && node && isRecordingNode
-			? recordingData.hasData(nodeId, node.type)
-			: false
+		!!nodeId && !!node && isRecordingNode && !!exportableRecording(nodeId, node.type, $simulationState.result)
 	);
 
 	// Export recording data to CSV

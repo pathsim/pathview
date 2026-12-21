@@ -22,7 +22,7 @@ import { generateBlockCode, generateSingleEventCode } from '$lib/pyodide/pathsim
 import { generateBlockCodeHeader, generateEventCodeHeader } from '$lib/utils/codePreviewHeader';
 import { exportComponent } from '$lib/schema/componentOps';
 import { openImportDialog } from '$lib/schema/fileOps';
-import { hasExportableData, exportRecordingData } from '$lib/utils/csvExport';
+import { exportableRecording, exportRecordingData } from '$lib/utils/csvExport';
 import { exportToSVG, exportToPDF } from '$lib/export/svg';
 import { downloadSvg } from '$lib/utils/download';
 import { plotSettingsStore, DEFAULT_BLOCK_SETTINGS } from '$lib/stores/plotSettings';
@@ -227,7 +227,6 @@ function buildNodeMenu(nodeId: string): MenuItemType[] {
 
 	// Check if this is a recording node (Scope or Spectrum)
 	const isRecordingNode = RECORDING_TYPES.has(node.type);
-	const dataSource = node.type === 'Scope' ? 'scope' : 'spectrum';
 
 	// Regular blocks
 	const items: MenuItemType[] = [
@@ -260,7 +259,7 @@ function buildNodeMenu(nodeId: string): MenuItemType[] {
 
 	// Add CSV export for recording nodes
 	if (isRecordingNode) {
-		const canExport = hasExportableData(nodeId, dataSource as 'scope' | 'spectrum');
+		const canExport = !!exportableRecording(nodeId, node.type);
 		items.push({
 			label: 'Export CSV',
 			icon: 'table',
@@ -591,8 +590,7 @@ function buildPlotMenu(nodeId: string, plotEl: HTMLDivElement): MenuItemType[] {
 	const node = graphStore.getNode(nodeId);
 	const nodeName = node?.name || 'Plot';
 	const nodeType = node?.type || 'Scope';
-	const dataSource = nodeType === 'Spectrum' ? 'spectrum' : 'scope';
-	const canExportCsv = hasExportableData(nodeId, dataSource as 'scope' | 'spectrum');
+	const canExportCsv = !!exportableRecording(nodeId, nodeType);
 
 	// Get legend visibility from plotSettingsStore (same source as PlotOptionsDialog)
 	const settings = get(plotSettingsStore);

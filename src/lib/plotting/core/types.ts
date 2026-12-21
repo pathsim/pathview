@@ -1,3 +1,5 @@
+import type { ScopeData, SpectrumData } from '$lib/types/simulation';
+
 /**
  * Core types for the plotting system
  */
@@ -14,7 +16,6 @@ export interface TraceStyle {
 	lineStyle: LineStyle | null;
 	markerStyle: MarkerStyle | null;
 	color: string;
-	visible: boolean;
 }
 
 export interface LayoutStyle {
@@ -27,19 +28,7 @@ export interface LayoutStyle {
 // RAW DATA TYPES (input from simulation)
 // ============================================================
 
-export interface RawScopeData {
-	time: number[];
-	signals: number[][];
-	labels?: string[];
-}
-
-export interface RawSpectrumData {
-	frequency: number[];
-	magnitude: number[][];
-	labels?: string[];
-}
-
-export type RawPlotData = RawScopeData | RawSpectrumData;
+export type RawPlotData = ScopeData | SpectrumData;
 
 // ============================================================
 // PROCESSED DATA TYPES (output from processor)
@@ -84,16 +73,8 @@ export interface ProcessedPlot {
 	/** Layout settings */
 	layout: LayoutStyle;
 
-	/** Pre-computed bounds (for consistent axis scaling) */
-	bounds: {
-		xMin: number;
-		xMax: number;
-		yMin: number;
-		yMax: number;
-	};
-
-	/** Spectrum-specific: frequency values for tick labels */
-	frequencies?: number[];
+	/** Bounds in data units for the selected axis scales. */
+	bounds: DataBounds;
 }
 
 // ============================================================

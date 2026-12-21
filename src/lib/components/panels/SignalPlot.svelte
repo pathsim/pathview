@@ -124,9 +124,7 @@
 			return;
 		}
 
-		const traces: Partial<Plotly.ScatterData>[] = processedPlot.traces.map((trace) =>
-			toPlotlySpectrumTrace(trace, processedPlot!.frequencies)
-		);
+		const traces = processedPlot.traces.map(toPlotlySpectrumTrace);
 
 		if (traces.length === 0) {
 			showEmptyPlot();

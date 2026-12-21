@@ -9,8 +9,6 @@ export type {
 	AxisScale,
 	TraceStyle,
 	LayoutStyle,
-	RawScopeData,
-	RawSpectrumData,
 	RawPlotData,
 	ProcessedTrace,
 	ProcessedPlot,
@@ -44,6 +42,5 @@ export {
 	isTraceVisible,
 	decimateMinMax,
 	computeBounds,
-	formatFrequency,
 	getCssVar
 } from './utils';

@@ -15,7 +15,7 @@ import { settingsStore } from '$lib/stores/settings';
 import { processPlot } from './dataProcessor';
 import { plotRenderQueue } from './renderQueue';
 import { getAccentColor } from '../core/constants';
-import type { ProcessedPlot, PlotDataState, RawScopeData, RawSpectrumData } from '../core/types';
+import type { ProcessedPlot, PlotDataState, RawPlotData } from '../core/types';
 
 // ============================================================
 // INTERNAL STATE
@@ -48,52 +48,24 @@ function processAllPlots(
 
 	const accentColor = getAccentColor();
 
-	// Helper to get node name
-	const getNodeName = (id: string, fallback: string) => result.nodeNames?.[id] || fallback;
-
-	// Helper to get ghost data for a node
-	const getGhostData = (
-		nodeId: string,
-		type: 'scope' | 'spectrum'
-	): (RawScopeData | RawSpectrumData)[] => {
-		const history = resultHistory.slice(0, ghostTraceCount);
-		return history
-			.map((r) => (type === 'scope' ? r.scopeData?.[nodeId] : r.spectrumData?.[nodeId]))
-			.filter((d): d is RawScopeData | RawSpectrumData => d != null);
-	};
-
-	// Process scope plots
-	if (result.scopeData) {
-		for (const [nodeId, data] of Object.entries(result.scopeData)) {
-			const processed = processPlot({
-				nodeId,
-				type: 'scope',
-				title: getNodeName(nodeId, 'Scope'),
-				data,
-				ghostData: getGhostData(nodeId, 'scope'),
-				getTraceSettings: (idx) => plotSettingsStore.getTraceSettings(createTraceId(nodeId, idx)),
-				blockSettings: plotSettingsStore.getBlockSettings(nodeId),
-				accentColor
-			});
-			plots.set(nodeId, processed);
-		}
-	}
-
-	// Process spectrum plots
-	if (result.spectrumData) {
-		for (const [nodeId, data] of Object.entries(result.spectrumData)) {
-			// Initialize spectrum blocks with log Y-axis if not set
-			const existingSettings = get(plotSettingsStore).blocks[nodeId];
-			if (!existingSettings) {
+	const history = resultHistory.slice(0, ghostTraceCount);
+	for (const type of ['scope', 'spectrum'] as const) {
+		const key = type === 'scope' ? 'scopeData' : 'spectrumData';
+		const title = type === 'scope' ? 'Scope' : 'Spectrum';
+		for (const [nodeId, data] of Object.entries(result[key])) {
+			if (type === 'spectrum' && !get(plotSettingsStore).blocks[nodeId]) {
 				plotSettingsStore.setBlockYAxisScale(nodeId, 'log');
 			}
 
+			const ghostData = history
+				.map((run) => run[key]?.[nodeId])
+				.filter((recording): recording is RawPlotData => recording != null);
 			const processed = processPlot({
 				nodeId,
-				type: 'spectrum',
-				title: getNodeName(nodeId, 'Spectrum'),
+				type,
+				title: result.nodeNames?.[nodeId] || title,
 				data,
-				ghostData: getGhostData(nodeId, 'spectrum'),
+				ghostData,
 				getTraceSettings: (idx) => plotSettingsStore.getTraceSettings(createTraceId(nodeId, idx)),
 				blockSettings: plotSettingsStore.getBlockSettings(nodeId),
 				accentColor

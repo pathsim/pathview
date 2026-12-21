@@ -6,6 +6,8 @@
  * implemented using the low-level REPL primitives (exec/eval).
  */
 
+import type { SimulationResult, ValidationResult } from '$lib/types/simulation';
+export type { SimulationResult, ValidationResult, ValidationError } from '$lib/types/simulation';
 import { writable, get } from 'svelte/store';
 import { consoleStore } from '$lib/stores/console';
 import { settingsStore } from '$lib/stores/settings';
@@ -48,38 +50,6 @@ import {
 	STREAMING_STEP_EXPR,
 	STREAMING_STOP_CODE
 } from './pythonHelpers';
-
-// Result types
-export interface SimulationResult {
-	scopeData: Record<
-		string,
-		{
-			time: number[];
-			signals: number[][];
-			labels?: string[];
-		}
-	>;
-	spectrumData: Record<
-		string,
-		{
-			frequency: number[];
-			magnitude: number[][];
-			labels?: string[];
-		}
-	>;
-	nodeNames: Record<string, string>;
-}
-
-export interface ValidationError {
-	nodeId: string;
-	param: string;
-	error: string;
-}
-
-export interface ValidationResult {
-	valid: boolean;
-	errors: ValidationError[];
-}
 
 // Simulation phases for UI state management
 export type SimulationPhase = 'idle' | 'starting' | 'running' | 'complete' | 'error';

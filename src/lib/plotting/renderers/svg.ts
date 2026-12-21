@@ -26,41 +26,11 @@ export interface SVGPathData {
 // AXIS SCALING HELPERS
 // ============================================================
 
-/** Minimum value for log scale (prevents -Infinity) */
-const LOG_MIN_VALUE = 1e-10;
-
-/**
- * Transform a value based on axis scale
- */
-function transformValue(value: number, scale: AxisScale): number {
-	if (scale === 'log') {
-		// Clamp to minimum positive value for log scale
-		return Math.log10(Math.max(value, LOG_MIN_VALUE));
-	}
-	return value;
-}
-
-/**
- * Compute bounds for an axis with scaling applied
- */
-function computeScaledBounds(
-	min: number,
-	max: number,
-	scale: AxisScale
-): { scaledMin: number; scaledMax: number; range: number } {
-	if (scale === 'log') {
-		// For log scale, use 1 as minimum if min <= 0 (common for index-based data)
-		// This prevents huge empty space from log10(tiny) = very negative
-		const safeMin = min > 0 ? min : 1;
-		const safeMax = Math.max(max, safeMin);
-		const scaledMin = Math.log10(safeMin);
-		const scaledMax = Math.log10(safeMax);
-		const range = scaledMax - scaledMin || 1;
-		return { scaledMin, scaledMax, range };
-	}
-	// Linear scale
-	const range = max - min || 1;
-	return { scaledMin: min, scaledMax: max, range };
+function axisPosition(min: number, max: number, scale: AxisScale) {
+	const transform = scale === 'log' ? Math.log10 : (value: number) => value;
+	const start = transform(min);
+	const span = transform(max) - start || 1;
+	return (value: number) => (transform(value) - start) / span;
 }
 
 // ============================================================
@@ -92,8 +62,8 @@ export function toSVGPaths(
 	const yScale = layout.yAxisScale;
 
 	// Compute scaled bounds for each axis
-	const xBounds = computeScaledBounds(xMin, xMax, xScale);
-	const yBounds = computeScaledBounds(yMin, yMax, yScale);
+	const positionX = axisPosition(xMin, xMax, xScale);
+	const positionY = axisPosition(yMin, yMax, yScale);
 
 	const plotWidth = width - padding * 2;
 	const plotHeight = height - padding * 2;
@@ -112,13 +82,9 @@ export function toSVGPaths(
 			if (xScale === 'log' && rawX <= 0) continue;
 			if (yScale === 'log' && rawY <= 0) continue;
 
-			// Transform values based on axis scale
-			const scaledX = transformValue(rawX, xScale);
-			const scaledY = transformValue(rawY, yScale);
-
 			// Map to pixel coordinates
-			const x = padding + ((scaledX - xBounds.scaledMin) / xBounds.range) * plotWidth;
-			const y = height - padding - ((scaledY - yBounds.scaledMin) / yBounds.range) * plotHeight;
+			const x = padding + positionX(rawX) * plotWidth;
+			const y = height - padding - positionY(rawY) * plotHeight;
 
 			// Clamp to visible area
 			const clampedX = Math.max(padding, Math.min(width - padding, x));
