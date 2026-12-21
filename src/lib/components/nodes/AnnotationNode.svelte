@@ -101,6 +101,7 @@
 	// Handle keyboard in textarea (edit mode only)
 	function handleTextareaKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
+			textareaRef?.blur();
 			// Exit edit mode, stay selected
 			isEditing = false;
 			e.stopPropagation();
@@ -140,10 +141,11 @@
 	}
 
 	// Snap resize dimensions to grid
-	function handleResizeEnd(_event: unknown, params: { width: number; height: number }) {
+	function handleResizeEnd(_event: unknown, params: { x: number; y: number; width: number; height: number }) {
 		const snappedWidth = Math.round(params.width / GRID_SIZE) * GRID_SIZE;
 		const snappedHeight = Math.round(params.height / GRID_SIZE) * GRID_SIZE;
 		historyStore.mutate(() => graphStore.updateAnnotation(id, {
+			position: { x: params.x, y: params.y },
 			width: Math.max(100, snappedWidth),
 			height: Math.max(50, snappedHeight)
 		}));
