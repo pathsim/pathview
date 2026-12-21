@@ -63,13 +63,6 @@ export function triggerClearSelection(): void {
 	clearSelectionTrigger.update((n) => n + 1);
 }
 
-// Nudge trigger - nudges all selected nodes by delta
-export const nudgeTrigger = writable<{ x: number; y: number; id: number }>({ x: 0, y: 0, id: 0 });
-
-export function triggerNudge(delta: { x: number; y: number }): void {
-	nudgeTrigger.update((current) => ({ ...delta, id: current.id + 1 }));
-}
-
 // Select node trigger - selects specific nodes in SvelteFlow
 // nodeIds: array of node IDs to select
 // addToSelection: if false, clears existing selection first

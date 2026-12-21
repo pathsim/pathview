@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { useSvelteFlow, useUpdateNodeInternals } from '@xyflow/svelte';
+	import { useStore, useSvelteFlow, useUpdateNodeInternals } from '@xyflow/svelte';
 	import { graphStore } from '$lib/stores/graph';
 	import { eventStore } from '$lib/stores/events';
 	import { historyStore } from '$lib/stores/history';
@@ -33,6 +33,15 @@
 
 	const { getNodes, getEdges, fitView, zoomIn, zoomOut, getViewport, setViewport, screenToFlowPosition } = useSvelteFlow();
 	const updateNodeInternals = useUpdateNodeInternals();
+
+	const flow = useStore();
+
+	export function announceMove(key: string, position: { x: number; y: number }) {
+		flow.ariaLiveMessage = flow.ariaLabelConfig['node.a11yDescription.ariaLiveMessage']({
+			direction: key.slice('Arrow'.length).toLowerCase(),
+			...position
+		});
+	}
 
 	// Custom fit view that accounts for asymmetric panel padding
 	function fitViewWithPadding(padding: FitViewPadding, duration: number = 300) {

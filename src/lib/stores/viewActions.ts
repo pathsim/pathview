@@ -22,8 +22,6 @@ export {
 	triggerFocusNode,
 	clearSelectionTrigger,
 	triggerClearSelection,
-	nudgeTrigger,
-	triggerNudge,
 	selectNodeTrigger,
 	triggerSelectNodes,
 	editAnnotationTrigger,
