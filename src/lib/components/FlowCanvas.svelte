@@ -37,6 +37,7 @@
 		import { nodeRegistry, registryVersion, nodeColor } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { GRID_SIZE, SNAP_GRID, BACKGROUND_GAP } from '$lib/constants/grid';
+	import { commitPositions } from './canvas/positions';
 	import { createRoutingSync } from './canvas/routingSync';
 	import { isBusBlock } from '$lib/bus/expand';
 	import { busWireAllowed, updateBusView } from '$lib/stores/busView.svelte';
@@ -192,24 +193,7 @@
 				return n;
 			});
 
-			// Sync positions to appropriate stores (as a single undoable action)
-			historyStore.mutate(() => {
-				nodes.forEach(n => {
-					if (n.selected) {
-						if (n.type === 'eventNode') {
-							if (graphStore.isAtRoot()) {
-								eventStore.updateEventPosition(n.id, n.position);
-							} else {
-								graphStore.updateSubsystemEventPosition(n.id, n.position);
-							}
-						} else if (n.type === 'annotation') {
-							graphStore.updateAnnotationPosition(n.id, n.position);
-						} else {
-							graphStore.updateNodePosition(n.id, n.position);
-						}
-					}
-				});
-			});
+			syncPositions(nodes.filter(n => n.selected));
 		}
 	});
 
@@ -460,7 +444,7 @@
 		});
 
 		// Only rebuild if there are actual changes
-		if (!hasAdditions && !hasRemovals && !hasDataChanges && initialLoadComplete) {
+		if (!hasAdditions && !hasRemovals && !hasDataChanges && initialLoadComplete && !historyStore.isRestoringState()) {
 			return;
 		}
 
@@ -686,31 +670,21 @@
 		if (moved.length > 0) routingSync.syncNodes(moved, positions);
 	}
 
-	// Handle node drag end - sync position back to store and finalize undo entry
-	function handleNodeDragStop({ targetNode }: { targetNode: Node | null; nodes: Node[]; event: MouseEvent | TouchEvent }) {
-		// Clear drag position tracking
-		lastDraggedPositions.clear();
-
-		if (targetNode?.id && targetNode?.position) {
-			isSyncing = true;
-			// Check node type and update appropriate store
-			if (targetNode.type === 'eventNode') {
-				if (graphStore.isAtRoot()) {
-					eventStore.updateEventPosition(targetNode.id, targetNode.position);
-				} else {
-					graphStore.updateSubsystemEventPosition(targetNode.id, targetNode.position);
-				}
-			} else if (targetNode.type === 'annotation') {
-				graphStore.updateAnnotationPosition(targetNode.id, targetNode.position);
-			} else {
-				graphStore.updateNodePosition(targetNode.id, targetNode.position);
-			}
+	function syncPositions(moved: Node[]) {
+		isSyncing = true;
+		try {
+			commitPositions(moved);
+		} finally {
 			isSyncing = false;
 		}
-		historyStore.endDrag();
-
-		// Report final positions to routing
 		scheduleRoutingUpdate();
+	}
+
+	// A selection drag has no target node. Both drag modes supply all final positions.
+	function handleNodeDragStop({ nodes: draggedNodes }: { nodes: Node[] }) {
+		lastDraggedPositions.clear();
+		syncPositions(draggedNodes);
+		historyStore.endDrag();
 	}
 
 	// Handle node and edge delete

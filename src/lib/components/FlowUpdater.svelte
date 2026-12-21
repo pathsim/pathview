@@ -272,29 +272,6 @@
 		}
 	});
 
-	// Sync positions from SvelteFlow to graph store periodically
-	// This ensures positions are saved even without explicit drag stop
-	$effect(() => {
-		const interval = setInterval(() => {
-			const flowNodes = getNodes();
-			flowNodes.forEach((node) => {
-				if (node.position) {
-					const graphNode = graphStore.getNode(node.id);
-					if (graphNode) {
-						const posChanged =
-							Math.abs(graphNode.position.x - node.position.x) > 1 ||
-							Math.abs(graphNode.position.y - node.position.y) > 1;
-						if (posChanged) {
-							graphStore.updateNodePosition(node.id, node.position);
-						}
-					}
-				}
-			});
-		}, 2000); // Sync every 2 seconds
-
-		return () => clearInterval(interval);
-	});
-
 	// Listen for assembly animation trigger (when graph is loaded)
 	let lastAnimationTrigger = 0;
 	assemblyAnimationTrigger.subscribe((value) => {
