@@ -1,6 +1,6 @@
 import { readable } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
-import { exportRecordingData } from './csvExport';
+import { exportableRecording, exportRecordingData } from './csvExport';
 import { downloadCsv } from './download';
 
 vi.mock('./download', () => ({ downloadCsv: vi.fn() }));
@@ -26,6 +26,17 @@ vi.mock('$lib/pyodide/bridge', () => ({
 }));
 
 describe('recording CSV export', () => {
+	it('requires samples from the requested recording before enabling export', () => {
+		expect(exportableRecording('scope', 'Scope', null)).toBeUndefined();
+		expect(exportableRecording('scope', 'Spectrum')).toBeUndefined();
+		expect(exportableRecording('scope', 'Scope', {
+			scopeData: { scope: { time: [], signals: [[]] } },
+			spectrumData: {},
+			nodeNames: {}
+		})).toBeUndefined();
+		expect(exportRecordingData('missing', 'Missing', 'Scope')).toBe(false);
+	});
+
 	it('preserves special characters in Scope labels and leaves missing samples empty', () => {
 		expect(exportRecordingData('scope', 'Scope', 'Scope')).toBe(true);
 		expect(downloadCsv).toHaveBeenLastCalledWith(

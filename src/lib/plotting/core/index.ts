@@ -9,8 +9,6 @@ export type {
 	AxisScale,
 	TraceStyle,
 	LayoutStyle,
-	RawScopeData,
-	RawSpectrumData,
 	RawPlotData,
 	ProcessedTrace,
 	ProcessedPlot,

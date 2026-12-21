@@ -2,8 +2,15 @@
  * Utility functions for the plotting system
  */
 
-import type { TraceStyle, DecimationResult, DataBounds, LayoutStyle } from './types';
+import type { RawPlotData, TraceStyle, DecimationResult, DataBounds, LayoutStyle } from './types';
 import { PREVIEW_TARGET_BUCKETS } from './constants';
+
+// Plots and downloads must use the same measured axis and sample order.
+export function recordingColumns(data: RawPlotData) {
+	return 'frequency' in data
+		? { axisName: 'frequency', axis: data.frequency, traces: data.magnitude }
+		: { axisName: 'time', axis: data.time, traces: data.signals };
+}
 
 /**
  * Check if a trace should be rendered (has line or marker)

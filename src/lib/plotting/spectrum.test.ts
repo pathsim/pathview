@@ -31,6 +31,27 @@ function previewX(plot: ReturnType<typeof spectrum>, width: number) {
 }
 
 describe('spectrum frequency axes', () => {
+	it('keeps signal colors across runs when a trace is hidden', () => {
+		const data = { frequency: [0, 1], magnitude: Array.from({ length: 6 }, () => [1, 2]) };
+		const render = (hidden?: number) => processPlot({
+			nodeId: 'spectrum',
+			type: 'spectrum',
+			title: 'Spectrum',
+			data,
+			ghostData: [data],
+			getTraceSettings: (index) => index === hidden
+				? { lineStyle: null, markerStyle: null }
+				: DEFAULT_TRACE_SETTINGS,
+			blockSettings: DEFAULT_BLOCK_SETTINGS,
+			accentColor: 'accent'
+		});
+		const visible = render().traces.filter((trace) => trace.signalIndex !== 1);
+		const plot = render(1);
+		const colors = visible.map((trace) => trace.style.color);
+		expect(toSVGPaths(plot).map((path) => path.color)).toEqual(colors);
+		expect(plot.traces.map((trace) => toPlotlySpectrumTrace(trace).line?.color)).toEqual(colors);
+	});
+
 	it('places 2 Hz one unit from 1 Hz on a 99 Hz span', () => {
 		const plot = spectrum([1, 2, 100]);
 		expect(previewX(plot, 99)).toEqual([[0, 1, 99]]);

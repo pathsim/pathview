@@ -3,7 +3,8 @@
  */
 
 import { get } from 'svelte/store';
-import type { RawPlotData } from '$lib/plotting';
+import type { RawPlotData } from '$lib/plotting/core/types';
+import { recordingColumns } from '$lib/plotting/core/utils';
 import { simulationState } from '$lib/pyodide/bridge';
 import { downloadCsv } from './download';
 
@@ -20,86 +21,42 @@ function escapeCsvHeader(header: string): string {
 }
 
 function generateRecordingCsv(data: RawPlotData): string {
-	const spectrum = 'frequency' in data;
-	const axis = spectrum ? data.frequency : data.time;
-	const traces = spectrum ? data.magnitude : data.signals;
-	const headers = [spectrum ? 'frequency' : 'time'];
+	const { axisName, axis, traces } = recordingColumns(data);
+	const headers = [axisName];
 	for (let i = 0; i < traces.length; i++) {
 		const label = data.labels?.[i] ?? `port_${i}`;
-		headers.push(escapeCsvHeader(spectrum ? `magnitude(${label})` : label));
+		headers.push(escapeCsvHeader(axisName === 'frequency' ? `magnitude(${label})` : label));
 	}
 
 	const columns = [axis, ...traces];
 	const rows = [headers.join(',')];
 	for (let i = 0; i < axis.length; i++) {
-		rows.push(columns.map(column => column[i]).join(','));
+		rows.push(columns.map((column) => column[i]).join(','));
 	}
 
 	return rows.join('\n');
 }
 
-/**
- * Check if a node has exportable data
- */
-export function hasExportableData(nodeId: string, dataSource: 'scope' | 'spectrum'): boolean {
-	const state = get(simulationState);
-	if (!state.result) return false;
-
-	if (dataSource === 'scope') {
-		const data = state.result.scopeData[nodeId];
-		return !!(data && data.time.length > 0);
-	} else {
-		const data = state.result.spectrumData[nodeId];
-		return !!(data && data.frequency.length > 0);
-	}
+export function exportableRecording(
+	nodeId: string,
+	nodeType: string,
+	result = get(simulationState).result
+): RawPlotData | undefined {
+	if (!result) return;
+	const data = nodeType === 'Scope' ? result.scopeData[nodeId]
+		: nodeType === 'Spectrum' ? result.spectrumData[nodeId] : undefined;
+	if (data && recordingColumns(data).axis.length) return data;
 }
 
-/**
- * Export scope data to CSV
- */
-export function exportScopeData(nodeId: string, nodeName: string): boolean {
-	const state = get(simulationState);
-	const data = state.result?.scopeData[nodeId];
-
-	if (!data || data.time.length === 0) {
-		return false;
-	}
-
-	const csv = generateRecordingCsv(data);
-	const filename = `${sanitizeFilename(nodeName || 'Scope')}.csv`;
-	downloadCsv(csv, filename);
-	return true;
-}
-
-/**
- * Export spectrum data to CSV
- */
-export function exportSpectrumData(nodeId: string, nodeName: string): boolean {
-	const state = get(simulationState);
-	const data = state.result?.spectrumData[nodeId];
-
-	if (!data || data.frequency.length === 0) {
-		return false;
-	}
-
-	const csv = generateRecordingCsv(data);
-	const filename = `${sanitizeFilename(nodeName || 'Spectrum')}.csv`;
-	downloadCsv(csv, filename);
-	return true;
-}
-
-/**
- * Export recording node data to CSV based on type
- */
 export function exportRecordingData(
 	nodeId: string,
 	nodeName: string,
 	nodeType: string
 ): boolean {
-	if (nodeType === 'Scope') {
-		return exportScopeData(nodeId, nodeName);
-	} else if (nodeType === 'Spectrum') {
-		return exportSpectrumData(nodeId, nodeName);
-	}
-	return false;
+	const data = exportableRecording(nodeId, nodeType);
+	if (!data) return false;
+
+	const filename = `${sanitizeFilename(nodeName || nodeType)}.csv`;
+	downloadCsv(generateRecordingCsv(data), filename);
+	return true;
 }
