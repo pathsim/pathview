@@ -13,7 +13,6 @@ import { eventStore } from '$lib/stores/events';
 import { historyStore } from '$lib/stores/history';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { generateId } from '$lib/stores/utils';
-import { deleteSelectedItems } from '$lib/stores/selection';
 import { validateNodeTypes } from '$lib/schema/fileOps';
 import { nodeRegistry } from '$lib/nodes';
 import { GRID_SIZE } from '$lib/constants/grid';
@@ -155,40 +154,25 @@ async function readFromSystemClipboard(): Promise<ClipboardContent | null> {
 /**
  * Copy selected nodes, events, and annotations to clipboard (in-memory + system)
  */
-async function copy(): Promise<boolean> {
+async function copySelection(action: 'copy' | 'cut'): Promise<boolean> {
 	const selectedNodeIds = get(graphStore.selectedNodeIds);
 	const selectedEventIds = get(eventStore.selectedEventIds);
 
-	// Check for selected annotations
+	const nodesMap = get(graphStore.nodes);
+	const connections = get(graphStore.connections);
 	const copiedAnnotations: Annotation[] = [];
+	const copiedNodes: NodeInstance[] = [];
+	const actualNodeIds = new Set<string>();
 	for (const id of selectedNodeIds) {
 		const annotation = graphStore.getAnnotation(id);
 		if (annotation) {
 			copiedAnnotations.push(structuredClone(annotation));
+			continue;
 		}
-	}
-
-	// Filter out annotation IDs from node selection check
-	const actualNodeIds = new Set<string>();
-	for (const id of selectedNodeIds) {
-		if (!graphStore.getAnnotation(id)) {
-			actualNodeIds.add(id);
-		}
-	}
-
-	if (actualNodeIds.size === 0 && selectedEventIds.size === 0 && copiedAnnotations.length === 0) {
-		return false;
-	}
-
-	const nodesMap = get(graphStore.nodes);
-	const connections = get(graphStore.connections);
-
-	// Deep clone selected nodes (excluding Interface blocks)
-	const copiedNodes: NodeInstance[] = [];
-	for (const id of actualNodeIds) {
 		const node = nodesMap.get(id);
 		if (node && node.type !== NODE_TYPES.INTERFACE) {
 			copiedNodes.push(structuredClone(node));
+			actualNodeIds.add(id);
 		}
 	}
 
@@ -200,24 +184,14 @@ async function copy(): Promise<boolean> {
 		}
 	}
 
-	// Deep clone selected events
+	const atRoot = graphStore.isAtRoot();
 	const copiedEvents: EventInstance[] = [];
-	if (graphStore.isAtRoot()) {
-		for (const id of selectedEventIds) {
-			const event = eventStore.getEvent(id);
-			if (event) {
-				copiedEvents.push(structuredClone(event));
-			}
-		}
-	} else {
-		// Inside subsystem - events from subsystem
-		for (const id of selectedEventIds) {
-			const event = graphStore.getSubsystemEvent(id);
-			if (event) {
-				copiedEvents.push(structuredClone(event));
-			}
-		}
+	for (const id of selectedEventIds) {
+		const event = atRoot ? eventStore.getEvent(id) : graphStore.getSubsystemEvent(id);
+		if (event) copiedEvents.push(structuredClone(event));
 	}
+
+	if (!copiedNodes.length && !copiedEvents.length && !copiedAnnotations.length) return false;
 
 	// Calculate center of all copied items
 	const allItems = [
@@ -237,6 +211,18 @@ async function copy(): Promise<boolean> {
 
 	// Store in memory (always works)
 	clipboard.set(content);
+
+	// Finish the edit in the current graph before yielding to selection or navigation changes.
+	if (action === 'cut') {
+		historyStore.mutate(() => {
+			for (const node of copiedNodes) graphStore.removeNode(node.id);
+			for (const annotation of copiedAnnotations) graphStore.removeAnnotation(annotation.id);
+			for (const event of copiedEvents) {
+				if (atRoot) eventStore.removeEvent(event.id);
+				else graphStore.removeSubsystemEvent(event.id);
+			}
+		});
+	}
 
 	// Also write to system clipboard (best effort, for cross-instance paste)
 	await writeToSystemClipboard(content);
@@ -413,21 +399,6 @@ async function paste(targetPosition: Position): Promise<{ nodeIds: string[]; eve
 }
 
 /**
- * Cut selected nodes and events (copy + delete)
- * @returns true if something was cut
- */
-async function cut(): Promise<boolean> {
-	// First copy the selection
-	if (!(await copy())) {
-		return false;
-	}
-
-	// Then delete selected items
-	deleteSelectedItems();
-	return true;
-}
-
-/**
  * Check if clipboard has content (in-memory only - system clipboard requires async)
  */
 function hasContent(): boolean {
@@ -458,8 +429,8 @@ function getSummary(): { nodes: number; connections: number; events: number; ann
 
 export const clipboardStore = {
 	subscribe: clipboard.subscribe,
-	copy,
-	cut,
+	copy: () => copySelection('copy'),
+	cut: () => copySelection('cut'),
 	paste,
 	hasContent,
 	clear,
