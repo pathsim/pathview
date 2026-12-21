@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { useSvelteFlow, useUpdateNodeInternals } from '@xyflow/svelte';
+	import { useStore, useSvelteFlow, useUpdateNodeInternals } from '@xyflow/svelte';
 	import { graphStore } from '$lib/stores/graph';
 	import { eventStore } from '$lib/stores/events';
 	import { historyStore } from '$lib/stores/history';
@@ -33,6 +33,15 @@
 
 	const { getNodes, getEdges, fitView, zoomIn, zoomOut, getViewport, setViewport, screenToFlowPosition } = useSvelteFlow();
 	const updateNodeInternals = useUpdateNodeInternals();
+
+	const flow = useStore();
+
+	export function announceMove(key: string, position: { x: number; y: number }) {
+		flow.ariaLiveMessage = flow.ariaLabelConfig['node.a11yDescription.ariaLiveMessage']({
+			direction: key.slice('Arrow'.length).toLowerCase(),
+			...position
+		});
+	}
 
 	// Custom fit view that accounts for asymmetric panel padding
 	function fitViewWithPadding(padding: FitViewPadding, duration: number = 300) {
@@ -270,29 +279,6 @@
 				onUpdatesProcessed();
 			}, 10);
 		}
-	});
-
-	// Sync positions from SvelteFlow to graph store periodically
-	// This ensures positions are saved even without explicit drag stop
-	$effect(() => {
-		const interval = setInterval(() => {
-			const flowNodes = getNodes();
-			flowNodes.forEach((node) => {
-				if (node.position) {
-					const graphNode = graphStore.getNode(node.id);
-					if (graphNode) {
-						const posChanged =
-							Math.abs(graphNode.position.x - node.position.x) > 1 ||
-							Math.abs(graphNode.position.y - node.position.y) > 1;
-						if (posChanged) {
-							graphStore.updateNodePosition(node.id, node.position);
-						}
-					}
-				}
-			});
-		}, 2000); // Sync every 2 seconds
-
-		return () => clearInterval(interval);
 	});
 
 	// Listen for assembly animation trigger (when graph is loaded)

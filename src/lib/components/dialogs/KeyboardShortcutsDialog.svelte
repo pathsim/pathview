@@ -40,8 +40,8 @@
 				{ keys: ['R'], description: 'Rotate 90°' },
 				{ keys: ['X'], description: 'Flip H' },
 				{ keys: ['Y'], description: 'Flip V' },
-				{ keys: ['Arrows'], description: 'Nudge' },
-				{ keys: ['Shift', 'Arrows'], description: 'Nudge 10px' }
+				{ keys: ['Arrows'], description: 'Move one grid step' },
+				{ keys: ['Shift', 'Arrows'], description: 'Move two grid steps' }
 			]
 		},
 		{

@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: MIT
 const layers: HTMLElement[] = [];
 
+function focusInitial(node: HTMLElement) {
+	// A nested popover can still contain a marked control while closed.
+	for (const target of node.querySelectorAll<HTMLElement>('[data-initial-focus], [role="menuitem"]:enabled')) {
+		target.focus({ preventScroll: true });
+		if (document.activeElement === target) return;
+	}
+	node.focus({ preventScroll: true });
+}
+
 // A control can consume Escape before it reaches the document. Only the
 // frontmost layer handles keys that would otherwise reach editor shortcuts.
 export function activateOverlay(node: HTMLElement, handleKey: (event: KeyboardEvent) => void) {
 	const previous = document.activeElement;
 	layers.push(node);
-	const initial = node.querySelector<HTMLElement>('[data-initial-focus], [role="menuitem"]:enabled');
-	(initial ?? node).focus({ preventScroll: true });
+	focusInitial(node);
 
 	function keydown(event: KeyboardEvent) {
 		if (layers.at(-1) !== node) return;
@@ -28,7 +36,8 @@ export function activateOverlay(node: HTMLElement, handleKey: (event: KeyboardEv
 export function containTab(node: HTMLElement, event: KeyboardEvent) {
 	const controls = Array.from(node.querySelectorAll<HTMLElement>(
 		'button, input, textarea, select, a[href], [tabindex], [contenteditable="true"]'
-	)).filter(el => el.tabIndex >= 0 && !el.matches(':disabled, [inert] *') && el.getClientRects().length);
+	)).filter(el => el.tabIndex >= 0 && !el.matches(':disabled, [inert], [inert] *')
+		&& el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
 	const first = controls[0] ?? node;
 	const last = controls.at(-1) ?? node;
 	const active = document.activeElement;

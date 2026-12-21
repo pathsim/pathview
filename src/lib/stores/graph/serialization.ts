@@ -13,6 +13,7 @@ import {
 	rootConnections,
 	rootAnnotations,
 	currentPath,
+	getSubsystemByPath,
 	selectedNodeIds,
 	type SearchableNode
 } from './state';
@@ -80,7 +81,12 @@ registryVersion.subscribe(() => {
 /**
  * Load state from JSON
  */
-export function fromJSON(nodeList: NodeInstance[], connectionList: Connection[], annotationList?: Annotation[]): void {
+export function fromJSON(
+	nodeList: NodeInstance[],
+	connectionList: Connection[],
+	annotationList?: Annotation[],
+	path: string[] = []
+): void {
 	if (!nodeList || !Array.isArray(nodeList)) {
 		rootNodes.set(new Map());
 	} else {
@@ -89,7 +95,8 @@ export function fromJSON(nodeList: NodeInstance[], connectionList: Connection[],
 	}
 	rootConnections.set(connectionList || []);
 	rootAnnotations.set(new Map((annotationList || []).map(a => [a.id, a])));
-	currentPath.set([]);
+	// An undo can remove the subsystem currently being viewed.
+	currentPath.set(getSubsystemByPath(path)?.graph ? path : []);
 	selectedNodeIds.set(new Set());
 }
 

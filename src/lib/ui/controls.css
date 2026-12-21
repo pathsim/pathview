@@ -107,7 +107,7 @@
 .elevated { box-shadow: var(--shadow-md); }
 .card.interactive { cursor: pointer; }
 
-:is(.tile, .card.interactive):is(:hover, :focus-within) {
+.tile:is(:hover, :focus-within), .card.interactive:is(:hover, :focus-within) {
 	border-color: var(--accent);
 	box-shadow: 0 0 0 var(--focus-width) color-mix(in srgb, var(--accent) 25%, transparent);
 	text-decoration: none;

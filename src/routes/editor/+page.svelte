@@ -33,7 +33,6 @@
 	import { BRAND } from '$lib/constants/brand';
 	import { innerHeight, innerWidth } from 'svelte/reactivity/window';
 	import { bottomPanels, PANEL_GAP, PANEL_HEIGHT, PANEL_TOGGLES_WIDTH, NAV_HEIGHT } from '$lib/ui/panels';
-	import { GRID_SIZE } from '$lib/constants/grid';
 	import { DEFAULT_SIMULATION_SETTINGS } from '$lib/nodes/types';
 	import { graphStore } from '$lib/stores/graph';
 	import { eventStore } from '$lib/stores/events';
@@ -54,7 +53,7 @@
 	import type { GraphFile } from '$lib/nodes/types';
 	import { confirmationStore } from '$lib/ui/confirmation';
 	import ConfirmationModal from '$lib/ui/ConfirmationModal.svelte';
-	import { triggerFitView, triggerZoomIn, triggerZoomOut, triggerPan, getViewportCenter, screenToFlow, triggerClearSelection, triggerNudge, hasAnySelection, setFitViewPadding, triggerFlyInAnimation } from '$lib/stores/viewActions';
+	import { triggerFitView, triggerZoomIn, triggerZoomOut, getViewportCenter, screenToFlow, triggerClearSelection, hasAnySelection, setFitViewPadding, triggerFlyInAnimation } from '$lib/stores/viewActions';
 	import { nodeUpdatesStore } from '$lib/stores/nodeUpdates';
 	import { pinnedPreviewsStore } from '$lib/stores/pinnedPreviews';
 	import { portLabelsStore } from '$lib/stores/portLabels';
@@ -839,36 +838,7 @@
 					event.preventDefault();
 					showKeyboardShortcuts = !showKeyboardShortcuts;
 					return;
-				case 'ArrowUp':
-				case 'ArrowDown':
-				case 'ArrowLeft':
-				case 'ArrowRight':
-					event.preventDefault();
-					handleArrowKey(event.key, event.shiftKey);
-					return;
 			}
-		}
-	}
-
-	// Handle arrow keys - nudge selected nodes or pan canvas
-	function handleArrowKey(direction: string, largeStep: boolean) {
-		const hasSelection = hasAnySelection();
-		const panStep = largeStep ? GRID_SIZE * 5 : GRID_SIZE * 2;
-		const nudgeStep = largeStep ? GRID_SIZE * 2 : GRID_SIZE;
-
-		const delta = { x: 0, y: 0 };
-
-		switch (direction) {
-			case 'ArrowUp': delta.y = hasSelection ? -nudgeStep : panStep; break;
-			case 'ArrowDown': delta.y = hasSelection ? nudgeStep : -panStep; break;
-			case 'ArrowLeft': delta.x = hasSelection ? -nudgeStep : panStep; break;
-			case 'ArrowRight': delta.x = hasSelection ? nudgeStep : -panStep; break;
-		}
-
-		if (hasSelection) {
-			triggerNudge(delta);
-		} else {
-			triggerPan(delta);
 		}
 	}
 

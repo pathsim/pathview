@@ -105,7 +105,8 @@ function restoreState(state: HistoryState): void {
 		graphStore.fromJSON(
 			state.graph.nodes,
 			state.graph.connections,
-			state.graph.annotations
+			state.graph.annotations,
+			graphStore.getCurrentPath()
 		);
 		eventStore.fromJSON(state.events);
 	} finally {

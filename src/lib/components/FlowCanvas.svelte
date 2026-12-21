@@ -28,7 +28,7 @@
 	import type { Bounds } from '$lib/routing';
 	import type { Position } from '$lib/types/common';
 	import { themeStore } from '$lib/stores/theme';
-	import { clearSelectionTrigger, nudgeTrigger, selectNodeTrigger, registerHasSelection, triggerFitView } from '$lib/stores/viewActions';
+	import { clearSelectionTrigger, triggerPan, selectNodeTrigger, registerHasSelection, triggerFitView } from '$lib/stores/viewActions';
 	import { screenToFlow } from '$lib/utils/viewUtils';
 	import { dropTargetBridge } from '$lib/stores/dropTargetBridge';
 	import { contextMenuStore } from '$lib/stores/contextMenu';
@@ -37,6 +37,7 @@
 		import { nodeRegistry, registryVersion, nodeColor } from '$lib/nodes';
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { GRID_SIZE, SNAP_GRID, BACKGROUND_GAP } from '$lib/constants/grid';
+	import { commitPositions } from './canvas/positions';
 	import { createRoutingSync } from './canvas/routingSync';
 	import { isBusBlock } from '$lib/bus/expand';
 	import { busWireAllowed, updateBusView } from '$lib/stores/busView.svelte';
@@ -86,11 +87,56 @@
 		mousePosition = { x: event.clientX, y: event.clientY };
 	}
 
+	// SvelteFlow also moves focused nodes with arrow keys. Handle these keys
+	// before they reach the node so one key produces one history entry.
+	function captureNodeArrow(event: KeyboardEvent) {
+		if (event.key.startsWith('Arrow') && event.target instanceof Element &&
+			event.target.matches('.svelte-flow__node, .svelte-flow__selection-wrapper')) {
+			handleKeydown(event);
+		}
+	}
+
+	let updater: FlowUpdater;
+
+	function handleArrowKey(event: KeyboardEvent) {
+		if (event.defaultPrevented) return;
+		const selected = nodes.some(n => n.selected);
+		const steps = selected ? (event.shiftKey ? 2 : 1) : (event.shiftKey ? -5 : -2);
+		const distance = steps * GRID_SIZE;
+		const delta = { x: 0, y: 0 };
+		switch (event.key) {
+			case 'ArrowUp': delta.y = -distance; break;
+			case 'ArrowDown': delta.y = distance; break;
+			case 'ArrowLeft': delta.x = -distance; break;
+			case 'ArrowRight': delta.x = distance; break;
+			default: return;
+		}
+
+		event.preventDefault();
+		event.stopPropagation();
+		if (!selected) {
+			triggerPan(delta);
+			return;
+		}
+
+		nodes = nodes.map(n => n.selected
+			? { ...n, position: { x: n.position.x + delta.x, y: n.position.y + delta.y } }
+			: n);
+		const moved = nodes.filter(n => n.selected);
+		syncPositions(moved);
+		updater.announceMove(event.key, moved[0].position);
+	}
+
 	// Keyboard shortcuts for node manipulation
 	function handleKeydown(event: KeyboardEvent) {
 		// While a guided tour runs, driver.js owns the keyboard.
 		if (isTourActive()) return;
 		if (isInputFocused(event)) return;
+
+		if (event.key.startsWith('Arrow')) {
+			handleArrowKey(event);
+			return;
+		}
 
 		// Handle Delete key (SvelteFlow's deleteKeyCode doesn't work reliably for 'Delete')
 		if (event.key === 'Delete') {
@@ -177,42 +223,6 @@
 		}
 	});
 
-	// Subscribe to nudge trigger - nudges all selected nodes and syncs to stores
-	let lastNudgeTrigger = 0;
-	const unsubscribeNudge = nudgeTrigger.subscribe((trigger) => {
-		if (trigger.id > lastNudgeTrigger) {
-			lastNudgeTrigger = trigger.id;
-			const delta = { x: trigger.x, y: trigger.y };
-
-			// Update positions in SvelteFlow's nodes array
-			nodes = nodes.map(n => {
-				if (n.selected) {
-					return { ...n, position: { x: n.position.x + delta.x, y: n.position.y + delta.y } };
-				}
-				return n;
-			});
-
-			// Sync positions to appropriate stores (as a single undoable action)
-			historyStore.mutate(() => {
-				nodes.forEach(n => {
-					if (n.selected) {
-						if (n.type === 'eventNode') {
-							if (graphStore.isAtRoot()) {
-								eventStore.updateEventPosition(n.id, n.position);
-							} else {
-								graphStore.updateSubsystemEventPosition(n.id, n.position);
-							}
-						} else if (n.type === 'annotation') {
-							graphStore.updateAnnotationPosition(n.id, n.position);
-						} else {
-							graphStore.updateNodePosition(n.id, n.position);
-						}
-					}
-				});
-			});
-		}
-	});
-
 	// Subscribe to select node trigger - selects specific nodes in SvelteFlow
 	let lastSelectNodeTrigger = 0;
 	const unsubscribeSelectNode = selectNodeTrigger.subscribe((trigger) => {
@@ -263,7 +273,7 @@
 	}
 
 	// Cleanup function - will add subscriptions as they're defined
-	const cleanups: (() => void)[] = [unsubscribeNodeUpdates, unsubscribeClearSelection, unsubscribeNudge, unsubscribeSelectNode];
+	const cleanups: (() => void)[] = [unsubscribeNodeUpdates, unsubscribeClearSelection, unsubscribeSelectNode];
 	onDestroy(() => {
 		cleanups.forEach(fn => fn());
 		if (routingContextTimer !== null) clearTimeout(routingContextTimer);
@@ -460,7 +470,7 @@
 		});
 
 		// Only rebuild if there are actual changes
-		if (!hasAdditions && !hasRemovals && !hasDataChanges && initialLoadComplete) {
+		if (!hasAdditions && !hasRemovals && !hasDataChanges && initialLoadComplete && !historyStore.isRestoringState()) {
 			return;
 		}
 
@@ -686,31 +696,21 @@
 		if (moved.length > 0) routingSync.syncNodes(moved, positions);
 	}
 
-	// Handle node drag end - sync position back to store and finalize undo entry
-	function handleNodeDragStop({ targetNode }: { targetNode: Node | null; nodes: Node[]; event: MouseEvent | TouchEvent }) {
-		// Clear drag position tracking
-		lastDraggedPositions.clear();
-
-		if (targetNode?.id && targetNode?.position) {
-			isSyncing = true;
-			// Check node type and update appropriate store
-			if (targetNode.type === 'eventNode') {
-				if (graphStore.isAtRoot()) {
-					eventStore.updateEventPosition(targetNode.id, targetNode.position);
-				} else {
-					graphStore.updateSubsystemEventPosition(targetNode.id, targetNode.position);
-				}
-			} else if (targetNode.type === 'annotation') {
-				graphStore.updateAnnotationPosition(targetNode.id, targetNode.position);
-			} else {
-				graphStore.updateNodePosition(targetNode.id, targetNode.position);
-			}
+	function syncPositions(moved: Node[]) {
+		isSyncing = true;
+		try {
+			commitPositions(moved);
+		} finally {
 			isSyncing = false;
 		}
-		historyStore.endDrag();
-
-		// Report final positions to routing
 		scheduleRoutingUpdate();
+	}
+
+	// A selection drag has no target node. Both drag modes supply all final positions.
+	function handleNodeDragStop({ nodes: draggedNodes }: { nodes: Node[] }) {
+		lastDraggedPositions.clear();
+		syncPositions(draggedNodes);
+		historyStore.endDrag();
 	}
 
 	// Handle node and edge delete
@@ -983,6 +983,7 @@
 	class="flow-canvas"
 	role="application"
 	aria-label="Flow canvas"
+	onkeydowncapture={readonly ? undefined : captureNodeArrow}
 	ondragover={readonly ? undefined : handleDragOver}
 	ondragenter={readonly ? undefined : handleDragEnter}
 	ondragleave={readonly ? undefined : handleDragLeave}
@@ -1042,7 +1043,7 @@
 		elevateEdgesOnSelect={false}
 		proOptions={{ hideAttribution: true }}
 	>
-		<FlowUpdater pendingUpdates={pendingNodeUpdates} onUpdatesProcessed={clearPendingUpdates} embedded={readonly} />
+		<FlowUpdater bind:this={updater} pendingUpdates={pendingNodeUpdates} onUpdatesProcessed={clearPendingUpdates} embedded={readonly} />
 		<Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} size={1} />
 	</SvelteFlow>
 </div>
